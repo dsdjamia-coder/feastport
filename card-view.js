@@ -1,3 +1,4 @@
+import { mountProfileBadge } from "./profile-badge.js";
 const token = location.hash.slice(1);
 const validToken = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const status = document.querySelector('#details');
@@ -18,7 +19,22 @@ async function loadCard() {
         document.querySelector('#festival').textContent = card.festival || 'Festival ID';
         document.querySelector('#person').textContent = card.name || 'Member';
         status.textContent = [card.chest && 'Chest ' + card.chest, card.team, card.category].filter(Boolean).join(' · ');
-        showArtwork(card.artwork);
+        const read = async (...path) => (await getDocFromServer(doc(db, ...path))).data() || {};
+        const [person, settings, branding] = await Promise.all([
+            ['students', 'participants'].includes(card.memberCollection) && card.memberId ? read(card.memberCollection, card.memberId).catch(() => ({})) : {},
+            read('settings', 'general').catch(() => ({})), read('settings', 'home_config').catch(() => ({}))
+        ]);
+        const team = person.team || card.team;
+        const color = settings.teamColors?.[team] || card.teamColor;
+        if (/^#[0-9a-f]{6}$/i.test(color)) document.body.style.setProperty('--team',color);
+        const host = document.querySelector('#card-artwork');
+        host.hidden = false;
+        mountProfileBadge(host, {
+            name:person.name || card.name, chest:person.chestNo || card.chest, color,
+            header:settings.teamIdCardHeaders?.[team], logo:branding.logoUrl,
+            photo:person.photoData || person.photo, festival:card.festival,
+            fields:{Team:settings.teamDisplayNames?.[team] || team,Category:settings.categoryDisplayNames?.[person.category] || person.category || card.category,Class:person.details?.class,Gender:person.gender,Status:'Verified'}
+        }, { artwork:card.artwork });
 
         const memberField = card.memberCollection === 'participants' ? 'participantIds' : 'studentIds';
         let registrations = [];
@@ -40,19 +56,6 @@ async function loadCard() {
         console.error(error);
         status.textContent = 'Card unavailable. Check your connection and scan again.';
     }
-}
-
-function showArtwork(source) {
-    if (!source) return;
-    const parsed = new DOMParser().parseFromString(source, 'image/svg+xml');
-    const svg = parsed.documentElement;
-    if (svg.nodeName.toLowerCase() !== 'svg' || svg.querySelector('parsererror,script,foreignObject')) return;
-    svg.querySelectorAll('*').forEach(element => [...element.attributes].forEach(attribute => {
-        if (attribute.name.toLowerCase().startsWith('on')) element.removeAttribute(attribute.name);
-    }));
-    const host = document.querySelector('#card-artwork');
-    host.replaceChildren(document.importNode(svg, true));
-    host.hidden = false;
 }
 
 function renderEvents(registrations, eventMap, results, card) {

@@ -3736,6 +3736,7 @@ const LAYER_TITLES = {
 };
 
 const STUDIO_LAYER_TITLES = {
+    qr: 'QR code',
     header: 'Header Banner',
     watermark: 'Watermark Background',
     photo: 'Member Photo',
@@ -4777,6 +4778,11 @@ const teamIdSvg = (member, team, color, header, logo, opts, tmpl, interactive = 
     // Card Base Canvas
     const cardBg = tmpl.cardBg || '#ffffff';
 
+    const qrX = 478 + (tmpl.qrX || 0);
+    const qrY = Math.max(0, svgH - 123) + (tmpl.qrY || 0);
+    const qrSize = tmpl.qrSize || 112;
+    const qrSvg = tmpl.showQr === false ? '' : `<g data-card-layer="qr"><g transform="translate(${qrX},${qrY}) rotate(${tmpl.qrAngle || 0} ${qrSize/2} ${qrSize/2}) scale(${qrSize/112})">${passArtwork(member) || '<rect width="112" height="112" fill="white" stroke="#cbd5e1"/><text x="56" y="62" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#475569">Card QR</text>'}</g></g>`;
+
     // Interactive Selection Box
     let selectionOverlay = '';
     if (interactive && activeCardLayer) {
@@ -4832,6 +4838,7 @@ const teamIdSvg = (member, team, color, header, logo, opts, tmpl, interactive = 
                 chest: { x: Math.round(chestX - chestBoxW / 2), y: Math.round(chestY - chestSize * 0.95), w: chestBoxW, h: chestBoxH },
                 details: { x: 30 + detailsXShift, y: detailsStartCurY - 14, w: 540, h: 90 },
                 events: { x: 36 + eventsXShift, y: evBoxY, w: 528, h: Math.max(60, evBoxH) },
+                qr: { x: qrX, y: qrY, w: qrSize, h: qrSize },
                 footer: { x: footerXShift, y: footerY, w: 600, h: Math.max(20, footerH) },
                 base: { x: 4, y: 4, w: 592, h: svgH - 8 }
             };
@@ -4881,7 +4888,7 @@ const teamIdSvg = (member, team, color, header, logo, opts, tmpl, interactive = 
     }
 
     const base = tmpl.hideBase ? [] : [headerGroupSvg, watermarkSvg, photoGroupSvg, tmpl.showName === false ? '' : nameSvg, chestSvg, ...badgeLayers, eventsSvg, footerSvg];
-    const artwork = [...base, ...customLayers].filter(Boolean);
+    const artwork = [...base, ...customLayers, qrSvg].filter(Boolean);
     const rank = new Map((tmpl.layerOrder || []).map((key,index) => [key,index]));
     const layerRank = svg => rank.get(svg.match(/data-card-layer="([^"]+)"/)?.[1]) ?? rank.size;
     artwork.sort((a,b) => layerRank(a) - layerRank(b));
@@ -4903,7 +4910,6 @@ const teamIdSvg = (member, team, color, header, logo, opts, tmpl, interactive = 
 <g clip-path="url(#cardClip_${safeUid})">
   <rect data-studio-background="true" width="600" height="${svgH}" fill="${xmlEscape(cardBg)}"/>
   ${artwork.join('')}
-  <g transform="translate(478,${Math.max(0,svgH-123)})">${passArtwork(member) || '<rect width="112" height="112" fill="white" stroke="#cbd5e1"/><text x="56" y="62" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#475569">Card QR</text>'}</g>
   ${selectionOverlay}
 </g>
 </svg>`;
@@ -5495,6 +5501,7 @@ function bindStudioCanvasInteraction(svgEl) {
             case 'chest': return { x: tmpl.chestX || 0, y: tmpl.chestY || 0 };
             case 'details': return { x: tmpl.detailsX || 0, y: tmpl.detailsY || 0 };
             case 'events': return { x: tmpl.eventsX || 0, y: tmpl.eventsY || 0 };
+            case 'qr': return { x: tmpl.qrX || 0, y: tmpl.qrY || 0 };
             case 'footer': return { x: tmpl.footerX || 0, y: tmpl.footerY || 0 };
             default: return { x: 0, y: 0 };
         }
@@ -5522,6 +5529,7 @@ function bindStudioCanvasInteraction(svgEl) {
                     case 'chest': tmpl.chestX = x; tmpl.chestY = y; break;
                     case 'details': tmpl.detailsX = x; tmpl.detailsY = y; break;
                     case 'events': tmpl.eventsX = x; tmpl.eventsY = y; break;
+                    case 'qr': tmpl.qrX = x; tmpl.qrY = y; break;
                     case 'footer': tmpl.footerX = x; tmpl.footerY = y; break;
                 }
             }
@@ -5578,6 +5586,7 @@ function bindStudioCanvasInteraction(svgEl) {
                 size: customEl.size || 40
             };
         }
+        if (key === 'qr') return { qrSize: tmpl.qrSize || 112 };
         if (key === 'photo') return { photoRadius: tmpl.photoRadius ?? 90 };
         if (key === 'name') return { nameSize: tmpl.nameSize ?? 30 };
         if (key === 'chest') return { chestSize: tmpl.chestSize ?? 44 };
@@ -5704,6 +5713,8 @@ function bindStudioCanvasInteraction(svgEl) {
                     if (wInput) wInput.value = customEl.width;
                     if (hInput) hInput.value = customEl.height;
                 }
+            } else if (activeLayerKey === 'qr') {
+                tmpl.qrSize = Math.max(60, Math.min(400, Math.round(initialMetrics.qrSize * ratio)));
             } else if (activeLayerKey === 'photo') {
                 tmpl.photoRadius = Math.max(30, Math.min(180, Math.round((initialMetrics.photoRadius || 90) * ratio)));
                 const rInput = document.getElementById('inspector-photo-radius');
@@ -6459,7 +6470,7 @@ window.renderStudioLayersList = () => {
     }));
 
     const rank = new Map((tmpl.layerOrder || []).map((key,index) => [key,index]));
-    const allLayers = [...(tmpl.hideBase ? [] : baseLayers), ...customLayers]
+    const allLayers = [...(tmpl.hideBase ? [] : baseLayers), ...customLayers, { key: 'qr', title: 'QR code', show: tmpl.showQr !== false }]
         .sort((a,b) => (rank.get(a.key) ?? rank.size) - (rank.get(b.key) ?? rank.size)).reverse();
 
     const countBadge = document.getElementById('studio-layers-count-badge');
@@ -6545,7 +6556,7 @@ window.toggleStudioLayerVisibility = layerKey => {
         } else {
             const map = {
                 name: 'showName', header: 'showHeader', watermark: 'showWatermark', photo: 'showPhoto',
-                chest: 'showChest', events: 'showEvents', footer: 'showFooter'
+                qr: 'showQr', chest: 'showChest', events: 'showEvents', footer: 'showFooter'
             };
             if (map[layerKey]) tmpl[map[layerKey]] = tmpl[map[layerKey]] === false;
         }

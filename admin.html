@@ -281,6 +281,9 @@
         #view-id-studio #inspector-panel-layers [data-studio-icon] {width:22px;min-width:22px;flex-basis:22px}
         #inspector-panel-layers .studio-glyph {width:13px;height:13px;flex-shrink:0}
         #inspector-panel-layers [data-layer-command=select] span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        #view-id-studio .studio-role-controls {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:4px}
+        #view-id-studio .studio-role-controls .studio-template-field {grid-column:1/-1}
+        #view-id-studio .studio-role-controls button {min-width:0;width:min(30px,100%);justify-self:center}
     </style>
 </head>
 <body class="h-screen flex flex-col overflow-hidden selection:bg-indigo-100 selection:text-indigo-700">
@@ -1067,8 +1070,8 @@
                             <label class="studio-template-field">Template library<select id="studio-library"></select></label>
                             <button type="button" id="studio-new-template" data-studio-icon aria-label="New template from design"><svg class="studio-glyph" aria-hidden="true"><use href="#studio-icon-file-plus-2"/></svg></button>
                         <!-- Designer Top Control Sub-Bar -->
-                        <div class="w-full rounded-2xl border border-slate-200 bg-white p-3 shadow-xs flex flex-wrap items-center justify-between gap-3">
-                            <div class="flex flex-wrap items-center gap-3">
+                        <div class="studio-role-controls w-full rounded-2xl border border-slate-200 bg-white p-3 shadow-xs flex flex-wrap items-center justify-between gap-3">
+                            <div class="contents">
                                 <div class="studio-template-field">
                                     <label for="studio-template-target">Template for</label>
                                     <select id="studio-template-target" class="rounded-xl border border-indigo-300 bg-indigo-50/70 px-3 py-1.5 text-xs font-black text-indigo-950 focus:ring-2 focus:ring-indigo-500">
@@ -1079,7 +1082,7 @@
                                 <button type="button" data-admin-action="toggle-studio-stresstest" id="btn-studio-toggle-stresstest" class="rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 px-3 py-1.5 text-xs font-black transition active:scale-95 flex items-center gap-1.5 shadow-2xs" data-studio-icon aria-label="Stress test against longest participant name &amp; max events in festival"><svg class="studio-glyph" aria-hidden="true"><use href="#studio-icon-flame"/></svg></button>
                             </div>
 
-                            <div class="flex items-center gap-2">
+                            <div class="contents">
                                 <button type="button" data-admin-action="save-studio-template" id="btn-studio-save-template" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-black shadow-sm shadow-emerald-500/20 transition active:scale-95 flex items-center gap-1.5" data-studio-icon aria-label="Save Template"><svg class="studio-glyph" aria-hidden="true"><use href="#studio-icon-save"/></svg></button>
                                 <button type="button" data-admin-action="toggle-studio-fullscreen" id="btn-studio-toggle-fullscreen" class="rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3.5 py-2 text-xs font-black transition active:scale-95 flex items-center gap-1.5 shadow-2xs" data-studio-icon aria-label="Toggle Fullscreen Studio View (Esc to exit)"><svg class="studio-glyph" aria-hidden="true"><use href="#studio-icon-maximize-2"/></svg></button>
                             </div>
