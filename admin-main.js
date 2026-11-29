@@ -6842,17 +6842,11 @@ window.removeStudioHeader = async () => {
     }
 };
 
-window.renderStudioPrintSheets = async () => {
-    const grid = document.getElementById('studio-print-sheets-grid');
-    const summaryEl = document.getElementById('studio-print-summary');
-    if (!grid) return;
-
+function studioSheetSettings() {
     const size = document.getElementById('studio-print-page-size')?.value || 'A4';
     const orientation = document.getElementById('studio-print-orientation')?.value || 'portrait';
-    const gap = Number(document.getElementById('studio-print-gap')?.value || 0);
-    const margin = Number(document.getElementById('studio-print-margin')?.value || 0);
-    const limitVal = document.getElementById('studio-print-limit')?.value || '5';
-    const limit = limitVal === 'all' ? Infinity : Number(limitVal);
+    const gap = Math.max(0, Number(document.getElementById('studio-print-gap')?.value) || 0);
+    const margin = Math.max(0, Number(document.getElementById('studio-print-margin')?.value) || 0);
 
     const base = teamIdPageSizes[size] || teamIdPageSizes.A4;
     const page = orientation === 'landscape' ? { w: base.h, h: base.w } : { ...base };
@@ -6860,10 +6854,43 @@ window.renderStudioPrintSheets = async () => {
     const cardW = Number(tmpl.cardW || 90);
     const cardH = Number(tmpl.cardH || 130);
 
-    const opts = { size, orientation, page, cardW, cardH, gap, margin };
+    const opts = { size, orientation, page, cardW, cardH, gap, margin, pdfFormat: [base.w, base.h] };
     const layout = teamIdLayout(opts);
+    return { opts, tmpl, layout };
+}
+
+function cardPosition(index, opts, layout) {
+    const slot = index % layout.perPage;
+    return { x: opts.margin + slot % layout.cols * (opts.cardW + opts.gap),
+        y: opts.margin + Math.floor(slot / layout.cols) * (opts.cardH + opts.gap) };
+}
+
+let sheetRevision = 0;
+let sheetGroup = 0;
+for (const [id, delta] of [['studio-sheet-prev', -1], ['studio-sheet-next', 1]]) {
+    document.getElementById(id).onclick = () => {
+        sheetGroup += delta;
+        window.renderStudioPrintSheets(true);
+    };
+}
+window.renderStudioPrintSheets = async (paginate = false) => {
+    if (paginate !== true) sheetGroup = 0;
+    const grid = document.getElementById('studio-print-sheets-grid');
+    const summaryEl = document.getElementById('studio-print-summary');
+    if (!grid) return;
+
+    const revision = ++sheetRevision;
+    const { opts, tmpl, layout } = studioSheetSettings();
+    const { size, orientation, page, gap, margin, cardW, cardH } = opts;
     const members = studioStressTestMode ? [getStressTestPersona()] : window.getFilteredStudioMembers();
 
+    const totalSheets = layout.valid ? Math.ceil(members.length / layout.perPage) : 0;
+    const count = Number(document.getElementById('studio-print-limit').value) || Math.max(1, totalSheets);
+    sheetGroup = Math.min(Math.max(0, sheetGroup), Math.max(0, Math.ceil(totalSheets / count) - 1));
+    const startSheet = sheetGroup * count;
+    const endSheet = Math.min(totalSheets, startSheet + count);
+    document.getElementById('studio-sheet-prev').disabled = !startSheet;
+    document.getElementById('studio-sheet-next').disabled = endSheet >= totalSheets;
     if (summaryEl) {
         summaryEl.innerHTML = `
             ${size.toUpperCase()} ${orientation.toUpperCase()} • Card: ${cardW}×${cardH} mm • Margin: ${margin} mm • Gap: ${gap} mm • ${layout.cols}×${layout.rows} = ${layout.perPage} cards/sheet • ${members.length} Total Matching Members
@@ -6880,24 +6907,24 @@ window.renderStudioPrintSheets = async () => {
         return;
     }
 
-    const previewMembers = limit === Infinity ? members : members.slice(0, limit);
+    const previewMembers = members.slice(startSheet * layout.perPage, endSheet * layout.perPage);
     if (!studioStressTestMode) {
         grid.innerHTML = '<div class="p-8 text-center text-xs font-bold text-indigo-600">Preparing unique card QR codes…</div>';
         try { await Promise.all(previewMembers.map(preparePass)); }
-        catch (error) { console.error(error); grid.innerHTML = '<div class="p-8 text-center text-xs font-bold text-rose-600">Unable to prepare card QR codes. Check the connection and retry.</div>'; return; }
+        catch (error) { if (revision !== sheetRevision) return; console.error(error); grid.innerHTML = '<div class="p-8 text-center text-xs font-bold text-rose-600">Unable to prepare card QR codes. Check the connection and retry.</div>'; return; }
     }
-    const totalSheets = layout.perPage > 0 ? Math.max(1, Math.ceil(previewMembers.length / layout.perPage)) : 1;
-
-    grid.innerHTML = Array.from({ length: totalSheets }, (_, sheetIdx) => {
+    if (revision !== sheetRevision) return;
+    grid.innerHTML = Array.from({ length: endSheet - startSheet }, (_, sheetIdx) => {
         const sheetMembers = previewMembers.slice(sheetIdx * layout.perPage, (sheetIdx + 1) * layout.perPage);
         return `
-            <section class="inline-block align-top">
+            <section style="width:min(100%, ${page.w}mm);min-width:0">
                 <div class="mb-2 flex items-center justify-between px-1 text-xs font-black text-slate-600">
-                    <span>Sheet ${sheetIdx + 1} of ${totalSheets} (${sheetMembers.length} cards)</span>
+                    <span>Sheet ${startSheet + sheetIdx + 1} of ${totalSheets} (${sheetMembers.length} cards)</span>
                     <span class="text-[11px] text-slate-400 font-bold">${cardW}×${cardH} mm</span>
                 </div>
-                <div class="relative bg-white shadow-xl transition-all" style="width:${page.w}mm;height:${page.h}mm;padding:${margin}mm;box-sizing:border-box;border-radius:0px;display:grid;grid-template-columns:repeat(${layout.cols},${cardW}mm);grid-auto-rows:${cardH}mm;gap:${gap}mm;align-content:start;justify-content:start">
-                    ${sheetMembers.map(m => {
+                <div class="relative bg-white shadow-xl" style="width:100%;aspect-ratio:${page.w}/${page.h};overflow:hidden">
+                    ${sheetMembers.map((m, slot) => {
+                        const { x, y } = cardPosition(slot, opts, layout);
                         const mTeam = m.team || teams[0] || 'Team A';
                         const mColor = teamColors[mTeam] || '#4f46e5';
                         const mHeader = teamIdCardHeaders[mTeam] || '';
@@ -6905,7 +6932,7 @@ window.renderStudioPrintSheets = async () => {
                         const mTemplate = tmpl;
                         const cardSvg = teamIdSvg(m, mTeam, mColor, mHeader, mLogo, opts, mTemplate, false);
                         saveCardPassArtwork(m, cardSvg).catch(() => {});
-                        return `<div style="width:${cardW}mm;height:${cardH}mm;border-radius:0px;" class="overflow-hidden bg-white shadow-xs border border-slate-200"><img src="${dataUrlForSvg(cardSvg)}" class="block shadow-md" style="width:100%;height:100%;object-fit:contain" alt="${escapeHtml(m.name || 'ID card')}"></div>`;
+                        return `<div style="position:absolute;left:${100*x/page.w}%;top:${100*y/page.h}%;width:${100*cardW/page.w}%;height:${100*cardH/page.h}%;overflow:hidden"><img src="${dataUrlForSvg(cardSvg)}" class="block" style="width:100%;height:100%;object-fit:contain" alt="${escapeHtml(m.name || 'ID card')}"></div>`;
                     }).join('')}
                 </div>
             </section>
@@ -6918,19 +6945,8 @@ window.downloadStudioBatchPdf = async () => {
     const { jsPDF } = window.jspdf || {};
     if (!jsPDF) return window.showToast('PDF library not ready', 'error');
 
-    const size = document.getElementById('studio-print-page-size')?.value || 'A4';
-    const orientation = document.getElementById('studio-print-orientation')?.value || 'portrait';
-    const gap = Number(document.getElementById('studio-print-gap')?.value || 0);
-    const margin = Number(document.getElementById('studio-print-margin')?.value || 0);
-
-    const base = teamIdPageSizes[size] || teamIdPageSizes.A4;
-    const page = orientation === 'landscape' ? { w: base.h, h: base.w } : { ...base };
-    const tmpl = selectedPrintDesign();
-    const cardW = Number(tmpl.cardW || 90);
-    const cardH = Number(tmpl.cardH || 130);
-
-    const opts = { size, orientation, page, cardW, cardH, gap, margin, pdfFormat: [base.w, base.h] };
-    const layout = teamIdLayout(opts);
+    const { opts, tmpl, layout } = studioSheetSettings();
+    const { orientation, cardW, cardH } = opts;
     if (!layout.valid) return window.showToast('Card size or margin does not fit page area', 'error');
 
     let members = window.getFilteredStudioMembers();
@@ -6945,11 +6961,7 @@ window.downloadStudioBatchPdf = async () => {
 
     for (let i = 0; i < members.length; i++) {
         if (i && i % layout.perPage === 0) docPdf.addPage();
-        const pageIndex = i % layout.perPage;
-        const col = pageIndex % layout.cols;
-        const row = Math.floor(pageIndex / layout.cols);
-        const x = margin + col * (cardW + gap);
-        const y = margin + row * (cardH + gap);
+        const { x, y } = cardPosition(i, opts, layout);
 
         const m = members[i];
         const mTeam = m.team || teams[0] || 'Team A';
