@@ -73,6 +73,11 @@ async function resolveLoginEmail(identifier) {
 }
 
 async function loadAccessProfile(user) {
+  const adminSnap = await getDoc(doc(db, 'adminUsers', user.uid));
+  if (adminSnap.exists()) {
+    const profile = { uid: user.uid, ...adminSnap.data() };
+    if (profile.active === true && ADMIN_ROLES.has(profile.role)) return profile;
+  }
   const accessSnap = await getDoc(doc(db, 'accessUsers', user.uid));
   if (accessSnap.exists()) {
     const profile = { uid: user.uid, ...accessSnap.data() };
@@ -90,11 +95,6 @@ async function loadAccessProfile(user) {
     }
   }
 
-  const adminSnap = await getDoc(doc(db, 'adminUsers', user.uid));
-  if (adminSnap.exists()) {
-    const profile = { uid: user.uid, ...adminSnap.data() };
-    if (profile.active === true && ADMIN_ROLES.has(profile.role)) return profile;
-  }
   return null;
 }
 
@@ -181,6 +181,7 @@ onAuthStateChanged(auth, async (user) => {
   if (user && !accessLoginInProgress && !navigationStarted) {
     accessLoginInProgress = true;
     try { await completeLogin(user); }
+    catch (error) { setText('login-error', loginError(error)); }
     finally { if(!navigationStarted) accessLoginInProgress = false; }
   }
 });

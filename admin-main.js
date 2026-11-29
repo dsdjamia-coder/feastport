@@ -5366,6 +5366,7 @@ window.syncStudioInspectorUI = () => {
     if (previewDims) previewDims.textContent = dimText;
 };
 
+const pendingCanvasPasses = new Set();
 window.renderStudioCanvas = () => {
     const stage = document.getElementById('studio-canvas-stage');
     if (!stage) return;
@@ -5446,12 +5447,13 @@ window.renderStudioCanvas = () => {
     bindStudioCanvasInteraction(document.getElementById('team-id-card-svg'));
     window.updateStudioHeaderThumbnail();
     scheduleCardArtworkSave(previewMember, team, color, header, logo, opts, currentTeamIdTemplate);
-    if (previewMember.id && !previewMember.cardPassToken && !previewMember._cardPassLoading) {
-        previewMember._cardPassLoading = true;
+    const passKey = JSON.stringify([previewMember.cardCollection, previewMember.id]);
+    if (previewMember.id && !studioStressTestMode && !passArtwork(previewMember) && !pendingCanvasPasses.has(passKey)) {
+        pendingCanvasPasses.add(passKey);
         preparePass(previewMember)
             .then(() => window.renderStudioCanvas())
             .catch(error => console.error('Unable to prepare card QR', error))
-            .finally(() => { previewMember._cardPassLoading = false; });
+            .finally(() => { pendingCanvasPasses.delete(passKey); });
     }
 };
 

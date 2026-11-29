@@ -64,42 +64,36 @@ export function initAdminAuth({ onReady } = {}) {
       return;
     }
 
-    const cacheKey = `admin_profile_cache_${user.uid}`;
-    let cachedProfile = null;
+    let profile;
     try {
-      const stored = sessionStorage.getItem(cacheKey);
-      if (stored) cachedProfile = JSON.parse(stored);
-    } catch (_) {}
-
-    if (cachedProfile && cachedProfile.active === true && ADMIN_ROLES.has(cachedProfile.role)) {
-      showAdminApp(cachedProfile, user);
-      onReady?.(user, cachedProfile);
-      window.dispatchEvent(new CustomEvent('admin-auth-ready', { detail: { user, profile: cachedProfile } }));
-    }
-
-    let profile = null;
-    try { profile = await loadAdminProfile(user); }
-    catch (error) {
-      if (!cachedProfile) {
-        console.error('Admin profile validation failed', error);
-        await signOut(auth).catch(() => {});
-        showLogin('Unable to verify admin access. Check your connection and try again.');
-        return;
-      }
+      profile = await loadAdminProfile(user);
+    } catch (error) {
+      console.error('Admin profile validation failed', error);
+      const message = error.code === 'permission-denied'
+        ? 'Firestore denied access to your admin profile. Check the published rules for adminUsers.'
+        : 'Unable to reach Firestore to verify your admin access.';
+      const loader = byId('app-loader');
+      const notice = document.createElement('p');
+      notice.textContent = message;
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = 'Retry verification';
+      retry.addEventListener('click', () => location.reload());
+      const login = document.createElement('a');
+      login.href = loginRedirectUrl();
+      login.textContent = 'Back to sign in';
+      loader.replaceChildren(notice, retry, login);
+      return;
     }
 
     if (!profile) {
-      try { sessionStorage.removeItem(cacheKey); } catch (_) {}
       await signOut(auth);
       showLogin('This Firebase user is not enabled as an admin.');
       return;
     }
 
-    try { sessionStorage.setItem(cacheKey, JSON.stringify(profile)); } catch (_) {}
-    if (!cachedProfile) {
-      showAdminApp(profile, user);
-      onReady?.(user, profile);
-      window.dispatchEvent(new CustomEvent('admin-auth-ready', { detail: { user, profile } }));
-    }
+    showAdminApp(profile, user);
+    onReady?.(user, profile);
+    window.dispatchEvent(new CustomEvent('admin-auth-ready', { detail: { user, profile } }));
   });
 }
