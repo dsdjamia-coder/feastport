@@ -283,7 +283,7 @@
         #view-id-studio .studio-role-controls button {min-width:0;width:min(30px,100%);justify-self:center}
     </style>
 </head>
-<body class="h-screen flex flex-col overflow-hidden selection:bg-indigo-100 selection:text-indigo-700">
+<body data-filter-page="admin" class="h-screen flex flex-col overflow-hidden selection:bg-indigo-100 selection:text-indigo-700">
 
     <div id="app-loader" class="fixed inset-0 bg-white z-[100] flex flex-col items-center justify-center transition-opacity duration-500">
         <div class="relative h-28 w-28">
@@ -3582,5 +3582,6 @@
         </footer>
     </div>
 </div>
+<script type="module" src="./filter-choice.js"></script>
 </body>
 </html>

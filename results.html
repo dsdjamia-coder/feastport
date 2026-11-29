@@ -305,7 +305,7 @@
         .visible-el { opacity: 1; pointer-events: auto; }
     </style>
 </head>
-<body class="flex flex-col h-screen overflow-hidden bg-slate-50 selection:bg-blue-100 selection:text-blue-700">
+<body data-filter-page="results" class="flex flex-col h-screen overflow-hidden bg-slate-50 selection:bg-blue-100 selection:text-blue-700">
 
     <!-- MAIN APP LOADER -->
     <div class="loader-screen" id="loader-screen">
@@ -1535,5 +1535,6 @@
         startResultsData().catch(error=>{console.error('Results data failed to start',error);document.getElementById('loader-screen').style.display='none';});
         signInAnonymously(auth).catch(error=>console.warn('Optional anonymous sign-in unavailable; public Firestore reads continue.',error));
     </script>
+<script type="module" src="./filter-choice.js"></script>
 </body>
 </html>

@@ -205,7 +205,7 @@
         .badge-count { position: absolute; top: -2px; right: -2px; background: #ef4444; color: white; font-size: 10px; font-weight: bold; height: 18px; min-width: 18px; display: flex; align-items: center; justify-content: center; border-radius: 9px; border: 2px solid #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
     </style>
 </head>
-<body class="text-slate-900 text-base">
+<body data-filter-page="team" class="text-slate-900 text-base">
 
     <!-- SPLASH SCREEN -->
     <div class="loader-screen" id="loader-screen">
@@ -1759,5 +1759,6 @@ ${mentions}` : ''}`;
             }
         });
     </script>
+<script type="module" src="./filter-choice.js"></script>
 </body>
 </html>

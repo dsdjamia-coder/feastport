@@ -182,7 +182,7 @@ window.renderEventOptionalFilters = () => {
 window.clearEventOptionalFilters = () => {
     EVENT_OPTIONAL_FILTERS.forEach(filter => {
         const select = document.getElementById(`filter-ev-optional-${filter.key}`);
-        if(select) select.value = '';
+        if (select) { select.selectedIndex = 0; select.dispatchEvent(new Event('input', {bubbles:true})); }
     });
     window.renderEventTable(true);
 };
@@ -311,7 +311,7 @@ async function startAdminSession() {
         if (isTabActive('registrations')) {
             window.renderRegistrationRequests?.();
             const eventFilter = document.getElementById('reg-filter-event');
-            if(eventFilter?.options.length <= 1) window.populateRegEvents();
+            if(eventFilter?.querySelectorAll("option:not([data-filter-placeholder])").length <= 1) window.populateRegEvents();
             else window.renderRegList(true);
         }
         window.updateStats();
@@ -2642,7 +2642,7 @@ window.populateRegEvents = () => {
     const participation = document.getElementById('reg-filter-participation')?.value || 'all';
     const evSelect = document.getElementById('reg-filter-event');
     const genderSelect = document.getElementById('reg-filter-gender');
-    if(genderSelect && genderSelect.options.length <= 1) genderSelect.innerHTML = '<option value="">All Genders</option>' + [...new Set(events.map(e => genderLabel(e)).filter(Boolean))].map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join('');
+    if(genderSelect && genderSelect.querySelectorAll("option:not([data-filter-placeholder])").length <= 1) genderSelect.innerHTML = '<option value="">All Genders</option>' + [...new Set(events.map(e => genderLabel(e)).filter(Boolean))].map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join('');
     let filteredEvents = finalEntryFilteredEvents({ cat, stage, gender, participation });
     if(evSelect) {
         const old = evSelect.value;
@@ -2742,7 +2742,7 @@ window.renderRegList = (force = false) => {
     const gender = document.getElementById('reg-filter-gender')?.value || '';
     const participation = document.getElementById('reg-filter-participation')?.value || 'all';
     const container = document.getElementById('registrations-container');
-    if(!container) return;
+    if(!container || !document.documentElement.classList.contains('chosen-entries')) return;
     const visibleRegistrations = uniqueRegistrationRows();
     const currentHash = generateHash(visibleRegistrations) + generateHash(events) + evId + cat + stage + gender + participation + expandedRegistrationEventId + generateHash(students) + paginationState.finalEntries.page + paginationState.finalEntries.limit;
     if(!force && lastRenderHash.regs === currentHash) return;
@@ -2803,8 +2803,10 @@ window.renderRegList = (force = false) => {
 
 
 const finalEntryDownloadValue=id=>document.getElementById(id)?.value||'';
+const selectedDownloadCategory = () => finalEntryDownloadValue('final-entry-download-category') ||
+    (finalEntryDownloadValue('final-entry-download-stage') || finalEntryDownloadValue('final-entry-download-gender') ? 'all' : '');
 const finalEntryExportEvents=(category='')=>{
-    const selectedCategory = category || finalEntryDownloadValue('final-entry-download-category');
+    const selectedCategory = category || selectedDownloadCategory();
     if (!selectedCategory) return [];
     const catVal = selectedCategory === 'all' ? '' : selectedCategory;
     const stageVal = finalEntryDownloadValue('final-entry-download-stage');
@@ -2817,14 +2819,14 @@ const finalEntryParticipantInfo=(registration,id)=>{const meta=registration.part
 const finalEntryRowsForEvent=event=>[...teams].sort().map(team=>{const rows=uniqueRegistrationRows().filter(reg=>reg.eventId===event.id&&reg.team===team).sort((a,b)=>Number(a.slotIndex||0)-Number(b.slotIndex||0)).flatMap(reg=>[...(reg.studentIds||[]),...(reg.participantIds||[])].map(id=>finalEntryParticipantInfo(reg,id))).filter(row=>row.name);return{team,rows};}).filter(group=>group.rows.length);
 const finalEntrySafe=value=>escapeHtml(String(value??''));
 const finalEntryPrintHtml=()=>{
-    const selectedCategory=finalEntryDownloadValue('final-entry-download-category');
+    const selectedCategory=selectedDownloadCategory();
     if(!selectedCategory){
         return `<div class="flex flex-col items-center justify-center py-16 px-4 text-center">
             <div class="h-14 w-14 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 mb-3 shadow-sm">
                 <i data-lucide="filter" class="w-7 h-7"></i>
             </div>
-            <h4 class="text-base font-black text-slate-800">Select Category to Preview Final Entries</h4>
-            <p class="mt-1 text-xs font-bold text-slate-500 max-w-md">Choose a specific category or select 'All Categories' from the filter above to load printable team tables.</p>
+            <h4 class="text-base font-black text-slate-800">Select a filter to preview final entries</h4>
+            <p class="mt-1 text-xs font-bold text-slate-500 max-w-md">Choose a category, stage or gender to view matching entries.</p>
         </div>`;
     }
     const stage=finalEntryDownloadValue('final-entry-download-stage');
@@ -2855,11 +2857,11 @@ const populateFinalEntryDownloadFilters=()=>{
 window.renderFinalEntriesDownloadPreview=()=>{
     const host=document.getElementById('final-entries-download-preview'),summary=document.getElementById('final-entries-download-summary');
     if(!host)return;
-    const selectedCategory=finalEntryDownloadValue('final-entry-download-category');
+    const selectedCategory=selectedDownloadCategory();
     host.innerHTML=finalEntryPrintHtml();
     window.lucide?.createIcons?.();
     if(!selectedCategory){
-        if(summary)summary.textContent='Select a category or choose "All Categories" to preview and export entries.';
+        if(summary)summary.textContent='Select a filter to preview and export entries.';
         return;
     }
     const count=finalEntryExportEvents().length;
@@ -2871,7 +2873,7 @@ window.openFinalEntriesDownload=()=>{
 };
 window.closeFinalEntriesDownload=()=>{const modal=document.getElementById('final-entries-download-modal');modal?.classList.add('hidden');modal?.classList.remove('flex');};
 window.downloadFinalEntriesPdf=async()=>{
-    if(!finalEntryDownloadValue('final-entry-download-category')) return window.showToast('Please select a category or choose "All Categories" first','error');
+    if(!selectedDownloadCategory()) return window.showToast('Select a filter before exporting','error');
     await window.ensureDep?.('html2pdf');
     const html=finalEntryPrintHtml();
     if(!window.html2pdf)return window.showToast('Malayalam PDF renderer is not loaded','error');
@@ -2889,7 +2891,7 @@ window.downloadFinalEntriesPdf=async()=>{
     setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 window.downloadFinalEntriesExcel=()=>{
-    if(!finalEntryDownloadValue('final-entry-download-category')) return window.showToast('Please select a category or choose "All Categories" first','error');
+    if(!selectedDownloadCategory()) return window.showToast('Select a filter before exporting','error');
     const html=`<html><head><meta charset="utf-8"></head><body>${finalEntryPrintHtml()}</body></html>`,blob=new Blob([html],{type:'application/vnd.ms-excel;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;
     a.download='Final_Entries.xls';
@@ -3080,21 +3082,12 @@ window.switchEventsSubtab = (subtab = 'list') => {
 };
 
 // --- EVENTS TABLE ---
-window.renderEventTable = (force = false) => {
-    window.renderEventOptionalFilters?.();
+function filteredDirectoryEvents() {
     const search = (document.getElementById('inp-search-ev')?.value || '').trim().toLowerCase();
     const catFilter = document.getElementById('filter-ev-cat')?.value || '';
     const genderFilter = document.getElementById('filter-ev-gender')?.value || '';
     const stageFilter = document.getElementById('filter-ev-stage')?.value || '';
     const typeFilter = document.getElementById('filter-ev-type')?.value || '';
-    const optionalFilterHash = EVENT_OPTIONAL_FILTERS.map(filter => `${filter.key}:${eventOptionalFilterValue(filter.key)}`).join('|');
-    const currentHash = generateHash(events) + [search, catFilter, genderFilter, stageFilter, typeFilter, optionalFilterHash, paginationState.events.page, paginationState.events.limit].join('|');
-    if(!force && lastRenderHash.events === currentHash) return;
-    lastRenderHash.events = currentHash;
-
-    const desktopBody = document.getElementById('table-events-desktop');
-    const mobileList = document.getElementById('list-events-mobile');
-
     let filteredEvents = events;
     if(search) filteredEvents = filteredEvents.filter(e => [e.name, e.rules||e.notes||e.description, e.category, e.stage, e.type, genderLabel(e.gender)].some(v => String(v || '').toLowerCase().includes(search)));
     if(catFilter) filteredEvents = filteredEvents.filter(e => e.category === catFilter);
@@ -3106,6 +3099,19 @@ window.renderEventTable = (force = false) => {
         if(value === 'has') filteredEvents = filteredEvents.filter(event => filter.has(event));
         if(value === 'missing') filteredEvents = filteredEvents.filter(event => !filter.has(event));
     });
+
+    return filteredEvents;
+}
+
+window.renderEventTable = (force = false) => {
+    window.renderEventOptionalFilters?.();
+    const filteredEvents = filteredDirectoryEvents();
+    const currentHash = generateHash(filteredEvents) + paginationState.events.page + ":" + paginationState.events.limit;
+    if(!force && lastRenderHash.events === currentHash) return;
+    lastRenderHash.events = currentHash;
+
+    const desktopBody = document.getElementById('table-events-desktop');
+    const mobileList = document.getElementById('list-events-mobile');
 
     if(filteredEvents.length===0) { const emptyMsg = `<div class="p-8 text-center text-slate-400 italic">No events found</div>`; desktopBody.innerHTML = `<tr><td colspan="7">${emptyMsg}</td></tr>`; mobileList.innerHTML = emptyMsg; renderPaginationBar('pagination-events', { total: 0 }, 'events', 'events'); return; }
 
@@ -6880,6 +6886,7 @@ window.renderStudioPrintSheets = async (paginate = false) => {
     if (!grid) return;
 
     const revision = ++sheetRevision;
+    if (!document.documentElement.classList.contains('chosen-studio')) return;
     const { opts, tmpl, layout } = studioSheetSettings();
     const { size, orientation, page, gap, margin, cardW, cardH } = opts;
     const members = studioStressTestMode ? [getStressTestPersona()] : window.getFilteredStudioMembers();
@@ -8839,7 +8846,7 @@ const registrationPresenceMatches=(filter,hasValue)=>!filter||(filter==='has'?ha
 window.renderRegistrationBulkBar=()=>{const bar=document.getElementById('registration-application-bulk-bar'),count=document.getElementById('registration-application-selected-count'),selectAll=document.getElementById('registration-application-select-all');if(!bar||!count)return;const selected=[...selectedRegistrationApplicationKeys],visibleSelected=visibleRegistrationApplicationKeys.filter(key=>selectedRegistrationApplicationKeys.has(key)).length;bar.classList.toggle('hidden',!selected.length);bar.classList.toggle('flex',!!selected.length);count.textContent=`${selected.length} selected${visibleSelected!==selected.length?` • ${visibleSelected} visible`:''}`;if(selectAll){selectAll.checked=visibleRegistrationApplicationKeys.length>0&&visibleSelected===visibleRegistrationApplicationKeys.length;selectAll.indeterminate=visibleSelected>0&&visibleSelected<visibleRegistrationApplicationKeys.length;}};
 window.toggleRegistrationApplicationSelection=target=>{if(target.id==='registration-application-select-all'){visibleRegistrationApplicationKeys.forEach(key=>target.checked?selectedRegistrationApplicationKeys.add(key):selectedRegistrationApplicationKeys.delete(key));document.querySelectorAll('[data-registration-application-select]').forEach(input=>{input.checked=selectedRegistrationApplicationKeys.has(input.dataset.selectionKey)});}else if(target.dataset.registrationApplicationSelect!==undefined){target.checked?selectedRegistrationApplicationKeys.add(target.dataset.selectionKey):selectedRegistrationApplicationKeys.delete(target.dataset.selectionKey);}window.renderRegistrationBulkBar();};
 window.clearRegistrationApplicationSelection=()=>{selectedRegistrationApplicationKeys.clear();document.querySelectorAll('[data-registration-application-select]').forEach(input=>input.checked=false);window.renderRegistrationBulkBar();};
-window.renderRegistrationRequests = () => {const box=document.getElementById('registration-requests-list');if(!box)return;const rowsAll=window.registrationApplicationRows(),typeFilter=document.getElementById('application-filter-type'),teamFilter=document.getElementById('application-filter-team'),categoryFilter=document.getElementById('application-filter-category'),definitions=normalizeParticipantTypeDefinitions(festSetup.participantTypeDefinitions);if(typeFilter&&typeFilter.options.length<=1)typeFilter.innerHTML='<option value="">All participant types</option>'+festSetup.participantTypes.map(key=>`<option value="${key}">${escapeHtml(definitions.find(item=>item.key===key)?.label||key)}</option>`).join('');if(teamFilter&&teamFilter.options.length<=1)teamFilter.innerHTML='<option value="">All teams</option>'+teams.map(team=>`<option>${escapeHtml(team)}</option>`).join('');if(categoryFilter&&categoryFilter.options.length<=1)categoryFilter.innerHTML='<option value="">All event categories</option>'+[...new Set(events.map(item=>item.category).filter(Boolean))].map(value=>`<option>${escapeHtml(value)}</option>`).join('');const search=(document.getElementById('application-filter-search')?.value||'').toLowerCase(),type=typeFilter?.value||'',team=teamFilter?.value||'',category=categoryFilter?.value||'',status=document.getElementById('application-filter-status')?.value||'',noteFilter=document.getElementById('application-filter-note')?.value||'',youtubeFilter=document.getElementById('application-filter-youtube')?.value||'',referenceFilter=document.getElementById('application-filter-reference')?.value||'',imageFilter=document.getElementById('application-filter-image')?.value||'',rows=rowsAll.filter(item=>{const event=events.find(row=>row.id===(item.eventId||(item.eventIds||[])[0]))||item.eventSnapshot||{};return(!search||`${item.name||''} ${item.eventName||''} ${item.team||''}`.toLowerCase().includes(search))&&(!type||item.participantType===type)&&(!team||item.team===team)&&(!category||event.category===category)&&(!status||item.status===status)&&registrationPresenceMatches(noteFilter,registrationApplicationHas(item,'note'))&&registrationPresenceMatches(youtubeFilter,registrationApplicationHas(item,'youtube'))&&registrationPresenceMatches(referenceFilter,registrationApplicationHas(item,'reference'))&&registrationPresenceMatches(imageFilter,registrationApplicationHas(item,'image'))}).sort((a,b)=>(b.submittedAt||0)-(a.submittedAt||0));visibleRegistrationApplicationKeys=rows.map(registrationApplicationKey);
+window.renderRegistrationRequests = () => {const box=document.getElementById('registration-requests-list');if(!box)return;const rowsAll=document.documentElement.classList.contains('chosen-applications') ? window.registrationApplicationRows() : [],typeFilter=document.getElementById('application-filter-type'),teamFilter=document.getElementById('application-filter-team'),categoryFilter=document.getElementById('application-filter-category'),definitions=normalizeParticipantTypeDefinitions(festSetup.participantTypeDefinitions);if(typeFilter&&typeFilter.querySelectorAll("option:not([data-filter-placeholder])").length <= 1)typeFilter.innerHTML='<option value="">All participant types</option>'+festSetup.participantTypes.map(key=>`<option value="${key}">${escapeHtml(definitions.find(item=>item.key===key)?.label||key)}</option>`).join('');if(teamFilter&&teamFilter.querySelectorAll("option:not([data-filter-placeholder])").length <= 1)teamFilter.innerHTML='<option value="">All teams</option>'+teams.map(team=>`<option>${escapeHtml(team)}</option>`).join('');if(categoryFilter&&categoryFilter.querySelectorAll("option:not([data-filter-placeholder])").length <= 1)categoryFilter.innerHTML='<option value="">All event categories</option>'+[...new Set(events.map(item=>item.category).filter(Boolean))].map(value=>`<option>${escapeHtml(value)}</option>`).join('');const search=(document.getElementById('application-filter-search')?.value||'').toLowerCase(),type=typeFilter?.value||'',team=teamFilter?.value||'',category=categoryFilter?.value||'',status=document.getElementById('application-filter-status')?.value||'',noteFilter=document.getElementById('application-filter-note')?.value||'',youtubeFilter=document.getElementById('application-filter-youtube')?.value||'',referenceFilter=document.getElementById('application-filter-reference')?.value||'',imageFilter=document.getElementById('application-filter-image')?.value||'',rows=rowsAll.filter(item=>{const event=events.find(row=>row.id===(item.eventId||(item.eventIds||[])[0]))||item.eventSnapshot||{};return(!search||`${item.name||''} ${item.eventName||''} ${item.team||''}`.toLowerCase().includes(search))&&(!type||item.participantType===type)&&(!team||item.team===team)&&(!category||event.category===category)&&(!status||item.status===status)&&registrationPresenceMatches(noteFilter,registrationApplicationHas(item,'note'))&&registrationPresenceMatches(youtubeFilter,registrationApplicationHas(item,'youtube'))&&registrationPresenceMatches(referenceFilter,registrationApplicationHas(item,'reference'))&&registrationPresenceMatches(imageFilter,registrationApplicationHas(item,'image'))}).sort((a,b)=>(b.submittedAt||0)-(a.submittedAt||0));visibleRegistrationApplicationKeys=rows.map(registrationApplicationKey);
     const paged = paginateList(rows, 'applications');
     if (rows.length === 0) {
         box.innerHTML = '<p class="py-10 text-center text-sm font-bold text-slate-400 italic">No registration applications found.</p>';
@@ -8859,7 +8866,7 @@ window.decideRegistrationApplication=async(id,status,options={})=>{const app=reg
 let registrationPdfBlob=null,registrationPdfUrl='';
 const registrationExportValue=id=>document.getElementById(id)?.value||'';
 window.registrationExportRows=()=>window.registrationApplicationRows().flatMap(item=>{const ids=item.eventId?[item.eventId]:(item.eventIds||[]);return(ids.length?ids:['']).map(eventId=>{const event=events.find(value=>value.id===eventId)||item.eventSnapshot||{},student=students.find(value=>value.id===(item.studentId||item.relatedStudentId))||{},links=item.links||{};return{...item,eventId,eventName:event.name||item.eventName||'Event',eventCategory:event.category||item.category||'General',stage:event.stage||'Off-Stage',eventType:event.type||'Single',gender:item.gender||student.gender||event.gender||'',studentName:item.name||item.studentName||student.name||'Applicant',chestNo:item.chestNo||student.chestNo||'',className:student.details?.class||student.class||item.profileSnapshot?.details?.class||'',team:item.team||student.team||'',youtubeUrl:links.youtube||item.youtubeUrl||'',referenceUrl:links.reference||item.referenceUrl||'',appliedTime:Number(item.appliedAt||item.submittedAt||0)}})});
-window.filteredRegistrationExportRows=()=>{const cls=registrationExportValue('registration-export-class'),team=registrationExportValue('registration-export-team'),category=registrationExportValue('registration-export-category'),gender=registrationExportValue('registration-export-gender'),from=registrationExportValue('registration-export-from'),to=registrationExportValue('registration-export-to'),order=registrationExportValue('registration-export-order')||'name';let rows=window.registrationExportRows().filter(item=>(!cls||item.className===cls)&&(!team||item.team===team)&&(!category||item.eventCategory===category)&&(!gender||item.gender===gender||events.find(event=>event.id===item.eventId)?.gender===gender)&&(!from||item.appliedTime>=new Date(from).getTime())&&(!to||item.appliedTime<=new Date(to).getTime()));const genderRank=value=>value==='Boys'?0:value==='Girls'?1:2;rows.sort((a,b)=>{const genderOrder=genderRank(a.gender)-genderRank(b.gender);if(genderOrder)return genderOrder;if(order==='chest')return String(a.chestNo).localeCompare(String(b.chestNo),undefined,{numeric:true});if(order==='time')return a.appliedTime-b.appliedTime;if(order==='student'){const studentOrder=String(a.studentName).localeCompare(String(b.studentName),undefined,{numeric:true});if(studentOrder)return studentOrder;const chestOrder=String(a.chestNo).localeCompare(String(b.chestNo),undefined,{numeric:true});if(chestOrder)return chestOrder;return String(a.eventName).localeCompare(String(b.eventName),undefined,{numeric:true})}return String(a.studentName).localeCompare(String(b.studentName))});return rows};
+window.filteredRegistrationExportRows=()=>{if (!document.documentElement.classList.contains('chosen-registration-export')) return [];const cls=registrationExportValue('registration-export-class'),team=registrationExportValue('registration-export-team'),category=registrationExportValue('registration-export-category'),gender=registrationExportValue('registration-export-gender'),from=registrationExportValue('registration-export-from'),to=registrationExportValue('registration-export-to'),order=registrationExportValue('registration-export-order')||'name';let rows=window.registrationExportRows().filter(item=>(!cls||item.className===cls)&&(!team||item.team===team)&&(!category||item.eventCategory===category)&&(!gender||item.gender===gender||events.find(event=>event.id===item.eventId)?.gender===gender)&&(!from||item.appliedTime>=new Date(from).getTime())&&(!to||item.appliedTime<=new Date(to).getTime()));const genderRank=value=>value==='Boys'?0:value==='Girls'?1:2;rows.sort((a,b)=>{const genderOrder=genderRank(a.gender)-genderRank(b.gender);if(genderOrder)return genderOrder;if(order==='chest')return String(a.chestNo).localeCompare(String(b.chestNo),undefined,{numeric:true});if(order==='time')return a.appliedTime-b.appliedTime;if(order==='student'){const studentOrder=String(a.studentName).localeCompare(String(b.studentName),undefined,{numeric:true});if(studentOrder)return studentOrder;const chestOrder=String(a.chestNo).localeCompare(String(b.chestNo),undefined,{numeric:true});if(chestOrder)return chestOrder;return String(a.eventName).localeCompare(String(b.eventName),undefined,{numeric:true})}return String(a.studentName).localeCompare(String(b.studentName))});return rows};
 window.renderRegistrationDownloads=()=>{renderRegistrationColumnChooser();const setOptions=(id,values,label,display=value=>value)=>{const el=document.getElementById(id);if(!el)return;const old=el.value;el.innerHTML=`<option value="">All ${label}</option>`+values.map(value=>`<option value="${escapeHtml(value)}">${escapeHtml(display(value))}</option>`).join('');if(values.includes(old))el.value=old};setOptions('registration-export-class',[...new Set(students.map(item=>item.details?.class||item.class).filter(Boolean))].sort(),'Classes');setOptions('registration-export-team',[...teams].sort(),'Teams',team=>`${teamLabel(team)} (${team})`);setOptions('registration-export-category',[...new Set(events.map(item=>item.category).filter(Boolean))].sort(),'Categories',category=>`${categoryLabel(category)} (${category})`);const rows=window.filteredRegistrationExportRows(),summary=document.getElementById('registration-export-summary');if(summary)summary.textContent=`${rows.length} filtered application-event row(s) • Fast black & white PDF • ${selectedRegistrationExportColumns().length} column(s) • SheetJS 0.18.5`};
 // Registration download centre keeps jsPDF 2.5.1 / AutoTable 3.8.4 compatibility markers while using html2pdf/html2canvas for Malayalam-safe rendering.
 const REGISTRATION_EXPORT_COLUMNS=[
@@ -9376,7 +9383,7 @@ const visibleEventImportColumnKeys=()=>new Set(visibleEventImportColumns().map(c
 window.openEventTemplate=()=>{const box=document.getElementById('event-template-fields'),rules=eventFieldRuleMap(),columns=visibleEventImportColumns();box.innerHTML=columns.map(column=>{const required=column.required||rules.get(column.key)==='required';return `<label class="rounded-xl border bg-slate-50 p-3 text-sm font-bold"><input type="checkbox" data-event-template-field="${column.key}" ${required?'checked disabled':'checked'} class="mr-2">${escapeHtml(column.label)}${required?' <span class="text-red-500">*</span>':''}</label>`}).join('');document.getElementById('event-template-modal').classList.remove('hidden');};
 window.closeEventTemplate=()=>document.getElementById('event-template-modal').classList.add('hidden');
 window.downloadEventTemplate=async ()=>{await window.ensureDep?.('XLSX');if(!window.XLSX)return window.showToast('Excel tools are still loading','error');const selected=[...document.querySelectorAll('[data-event-template-field]:checked')].map(input=>input.dataset.eventTemplateField),visibleKeys=visibleEventImportColumnKeys(),columns=EVENT_IMPORT_COLUMNS.filter(column=>visibleKeys.has(column.key)&&selected.includes(column.key)),headers=columns.map(column=>column.label),book=XLSX.utils.book_new(),eventsSheet=XLSX.utils.aoa_to_sheet([headers]);eventsSheet['!cols']=columns.map(column=>({wch:Math.max(16,column.label.length+3)}));const examples=[{name:'Malayalam Speech',category:categories[0]||'Junior',gender:'Boys',stage:'On-Stage',type:'Single',entriesPerTeam:2,resultMethod:'criteria',maximumMark:100,criteriaText:'Language - 20\nContent - 40\nPresentation - 40'},{name:'Group Song',category:categories[1]||categories[0]||'Senior',gender:'Both',stage:'On-Stage',type:'Group',entriesPerTeam:'6x1',resultMethod:'criteria',maximumMark:100,criteriaText:'Music - 40\nLanguage - 20\nPresentation - 40'},{name:'Digital Quiz',category:'General',gender:'Both',stage:'Off-Stage',type:'Group',entriesPerTeam:'3x1',resultMethod:'objective',maximumMark:100},{name:'Slow Cycling',category:'General',gender:'Both',stage:'On-Stage',type:'Single',entriesPerTeam:2,resultMethod:'time',maximumMark:100}].map(row=>Object.fromEntries(columns.map(column=>[column.label,row[column.key]??'']))),exampleSheet=XLSX.utils.json_to_sheet(examples,{header:headers}),values=eventValidValues(),length=Math.max(...Object.values(values).map(list=>list.length),1),validSheet=XLSX.utils.json_to_sheet(Array.from({length},(_,index)=>Object.fromEntries(Object.entries(values).map(([name,list])=>[name,list[index]||''])))),instructions=XLSX.utils.json_to_sheet(columns.map(column=>({Field:column.label,Required:(column.required||(festSetup.eventFieldRules||[]).some(rule=>rule.key===column.key&&rule.requirement==='required'))?'Yes':'No',Usage:column.key==='criteriaText'?'One criterion per line: Name - Mark':column.key==='entriesPerTeam'?'Individual: 3; Group: 5x1 or 2x2':'Use Valid Values where applicable'})));XLSX.utils.book_append_sheet(book,eventsSheet,'Events');XLSX.utils.book_append_sheet(book,exampleSheet,'Examples - Do Not Import');XLSX.utils.book_append_sheet(book,validSheet,'Valid Values');XLSX.utils.book_append_sheet(book,instructions,'Instructions');XLSX.writeFile(book,'Event_Import_Model.xlsx');window.closeEventTemplate();};
-window.exportEvents=async ()=>{await window.ensureDep?.('XLSX');if(!window.XLSX)return;const rows=events.map(event=>Object.fromEntries(visibleEventImportColumns().map(column=>[column.label,column.key==='criteriaText'?(event.criteria||[]).map(item=>`${item.name} - ${item.maximumMark}`).join('\n'):Array.isArray(event[column.key])?event[column.key].join(', '):event[column.key]??''])));const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.json_to_sheet(rows),'Events');XLSX.writeFile(book,'Existing_Events.xlsx');};
+window.exportEvents=async ()=>{await window.ensureDep?.('XLSX');if(!window.XLSX)return;const rows=filteredDirectoryEvents().map(event=>Object.fromEntries(visibleEventImportColumns().map(column=>[column.label,column.key==='criteriaText'?(event.criteria||[]).map(item=>`${item.name} - ${item.maximumMark}`).join('\n'):Array.isArray(event[column.key])?event[column.key].join(', '):event[column.key]??''])));const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.json_to_sheet(rows),'Events');XLSX.writeFile(book,'Existing_Events.xlsx');};
 window.openEventImport=async ()=>{await window.ensureDep?.('XLSX');eventImportRows=[];eventImportHeaders=[];eventImportMatrix=[];eventImportMapping=[];eventImportFileName='';eventImportBook=null;document.getElementById('event-import-file').value='';document.getElementById('event-import-sheet').classList.add('hidden');['event-import-summary','event-import-errors','event-import-wrap'].forEach(id=>document.getElementById(id).classList.add('hidden'));document.getElementById('confirm-event-import').disabled=true;document.getElementById('event-import-modal').classList.remove('hidden');};
 window.closeEventImport=()=>{eventImportRows=[];eventImportMatrix=[];document.getElementById('event-import-modal').classList.add('hidden');};
 const rebuildEventImportRows=()=>{let context={};eventImportRows=[];eventImportMatrix.slice(1).forEach((values,rowIndex)=>{const raw={},visibleKeys=visibleEventImportColumnKeys();eventImportMapping.forEach((field,index)=>{if(field&&visibleKeys.has(field))raw[field]=values[index];});const hasRawData=Object.values(raw).some(value=>normalizeCell(value)),hasEventIdentity=normalizeCell(raw.name)||normalizeCell(raw.code);if(!hasEventIdentity){const heading=isEventHeadingRow(values);if(heading.isHeading){context={...context,...Object.fromEntries(Object.entries(heading.contexts).filter(([,value])=>value))};return;}}if(!hasRawData)return;const row=normalizeEventRow(raw,context);row.sourceRow=rowIndex+2;row.skip=false;eventImportRows.push(row);});window.renderEventImport();};

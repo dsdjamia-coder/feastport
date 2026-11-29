@@ -329,7 +329,7 @@
         }
     </style>
 </head>
-<body class="pt-24 flex flex-col min-h-screen">
+<body data-filter-page="index" class="pt-24 flex flex-col min-h-screen">
 
     <!-- MAIN APP LOADER -->
     <div class="loader-screen" id="loader-screen">
@@ -1011,5 +1011,6 @@
         signInAnonymously(auth).catch(error=>console.warn('Optional anonymous sign-in unavailable; public Firestore reads continue.',error));
         document.addEventListener('DOMContentLoaded', initIcons);
     </script>
+<script type="module" src="./filter-choice.js"></script>
 </body>
 </html>
