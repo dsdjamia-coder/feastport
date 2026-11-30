@@ -46,7 +46,6 @@
             border-radius: 16px;
             box-shadow: 0 4px 20px rgba(0,0,0,0.08);
             width: 100%;
-            max-width: 1200px;
             margin: 0 auto;
             border: 1px solid rgba(255,255,255,0.6);
             position: relative;
@@ -166,9 +165,26 @@
     padding-bottom: calc(8rem + env(safe-area-inset-bottom));
     -webkit-overflow-scrolling: touch;
         }
-        .team-wide-view { position: relative; left: 50%; width: calc(100dvw - 1rem); max-width: calc(100dvw - 1rem); transform: translateX(-50%); }
-        @media (min-width: 768px) { .team-wide-view { width: calc(100dvw - 2rem); max-width: calc(100dvw - 2rem); } }
-        @media (min-width: 1024px) { .team-wide-view { width: calc(100dvw - 3rem); max-width: calc(100dvw - 3rem); } }
+        .team-wide-view { width: 100%; min-width: 0; }
+        .popup-menu { max-height: calc(100dvh - 90px); overflow-y: auto; visibility: hidden; }
+        .popup-menu.open { visibility: visible; }
+        .popup-item { width: 100%; text-align: left; }
+        .popup-item.hidden { display: none; }
+        .popup-item:focus-visible, .menu-toggle:focus-visible, #team-fullscreen:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+        #team-fullscreen { display: none; }
+        @media screen and (min-width: 768px) {
+            body { --team-nav-width: 216px; padding-left: var(--team-nav-width); }
+            body.team-nav-compact { --team-nav-width: 60px; }
+            #main-header.visible ~ #popupMenu { visibility: visible; opacity: 1; pointer-events: auto; transform: none; }
+            #popupMenu { top: 88px; left: 8px; bottom: 8px; width: calc(var(--team-nav-width) - 8px); min-width: 0; max-height: none; padding: 4px; z-index: 70; border: 1px solid #e2e8f0; box-shadow: 0 2px 8px #0f172a0d; }
+            .popup-item { min-height: 40px; padding: 8px 10px; border: 0; border-radius: 8px; overflow-wrap: anywhere; }
+            .popup-item svg { flex-shrink: 0; }
+            .team-nav-compact .popup-item { justify-content: center; padding-inline: 0; }
+            .team-nav-compact .popup-item span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+            #team-fullscreen:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; }
+            #team-fullscreen:hover { background: #eff6ff; }
+            #app-layout { min-width: 0; padding-bottom: 2rem; }
+        }
         .team-workspace { overflow: hidden; border: 1px solid rgba(99,102,241,.16); border-radius: 28px; background: linear-gradient(135deg,#f8fbff 0%,#ffffff 46%,#f4f7ff 100%); box-shadow: 0 24px 70px rgba(15,23,42,.08); }
         .team-workspace-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 18px; border-bottom: 1px solid rgba(148,163,184,.22); background: radial-gradient(circle at top left,rgba(79,70,229,.12),transparent 34%), linear-gradient(90deg,rgba(255,255,255,.96),rgba(239,246,255,.9)); }
         .team-workspace-kicker { font-size: 10px; font-weight: 900; letter-spacing: .22em; text-transform: uppercase; color: #4f46e5; }
@@ -232,7 +248,7 @@
         <header class="app-header relative">
             <!-- Left -->
             <div class="flex items-center gap-3 z-20">
-                <button class="menu-toggle" id="menuBtn"><span></span><span></span><span></span></button>
+                <button class="menu-toggle" id="menuBtn" type="button" aria-label="Open navigation" aria-controls="popupMenu" aria-expanded="false"><span></span><span></span><span></span></button>
                 <div class="flex flex-col">
                     <span class="text-lg font-black text-slate-900 leading-none truncate max-w-[140px]" id="header-team-name">Team</span>
                     <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wide leading-tight" id="page-title">Dashboard</span>
@@ -247,6 +263,7 @@
                 <div class="w-9 h-9 bg-slate-50 rounded-lg border border-slate-200 overflow-hidden flex-shrink-0 p-0.5">
                     <img src="" id="header-logo-img" class="w-full h-full object-cover rounded-md" alt="Logo">
                 </div>
+                <button id="team-fullscreen" type="button" aria-label="Enter full screen" title="Enter full screen" aria-pressed="false"><i data-lucide="maximize" class="w-5 h-5"></i></button>
                 <!-- Notification Bell with Count -->
                 <button id="notifBtn" onclick="toggleNotifications()" class="relative p-2 rounded-full hover:bg-slate-100 transition">
                     <i data-lucide="bell" class="w-6 h-6 text-slate-700"></i>
@@ -257,17 +274,17 @@
     </div>
 
     <!-- POPUP MENU -->
-    <div class="popup-menu" id="popupMenu">
-        <div onclick="setTeamSubTab('dashboard')" id="nav-dashboard" class="popup-item active"><i data-lucide="layout-dashboard" class="w-5 h-5"></i><span data-nav-label>Dashboard</span></div>
-        <div onclick="setTeamSubTab('selfreg')" id="nav-selfreg" class="popup-item"><i data-lucide="user-check" class="w-5 h-5"></i><span data-nav-label>Self Registration</span></div>
-        <div onclick="setTeamSubTab('available')" id="nav-available" class="popup-item"><i data-lucide="calendar-days" class="w-5 h-5"></i><span data-nav-label>Events</span></div>
-        <div onclick="setTeamSubTab('myreg')" id="nav-myreg" class="popup-item"><i data-lucide="clipboard-check" class="w-5 h-5"></i><span data-nav-label>My Registrations</span></div>
-        <div onclick="setTeamSubTab('schedule')" id="nav-schedule" class="popup-item"><i data-lucide="calendar-clock" class="w-5 h-5"></i><span data-nav-label>My Schedule</span></div>
-        <div onclick="setTeamSubTab('certificates')" id="nav-certificates" class="popup-item"><i data-lucide="badge-check" class="w-5 h-5"></i><span data-nav-label>Certificates</span></div>
-        <div onclick="setTeamSubTab('report')" id="nav-report" class="popup-item"><i data-lucide="file-chart-column" class="w-5 h-5"></i><span data-nav-label>Reports</span></div>
-        <div onclick="openTeamProfile()" class="popup-item"><i data-lucide="contact" class="w-5 h-5"></i><span>Profile</span></div>
-        <div onclick="logout()" class="popup-item border-t border-slate-100 mt-1 text-red-500"><i data-lucide="log-out" class="w-5 h-5"></i> Logout</div>
-    </div>
+    <nav class="popup-menu" id="popupMenu" aria-label="Team navigation">
+        <button type="button" onclick="setTeamSubTab('dashboard')" id="nav-dashboard" aria-current="page" class="popup-item active"><i data-lucide="layout-dashboard" class="w-5 h-5"></i><span data-nav-label>Dashboard</span></button>
+        <button type="button" onclick="setTeamSubTab('selfreg')" id="nav-selfreg" class="popup-item"><i data-lucide="user-check" class="w-5 h-5"></i><span data-nav-label>Self Registration</span></button>
+        <button type="button" onclick="setTeamSubTab('available')" id="nav-available" class="popup-item"><i data-lucide="calendar-days" class="w-5 h-5"></i><span data-nav-label>Events</span></button>
+        <button type="button" onclick="setTeamSubTab('myreg')" id="nav-myreg" class="popup-item"><i data-lucide="clipboard-check" class="w-5 h-5"></i><span data-nav-label>My Registrations</span></button>
+        <button type="button" onclick="setTeamSubTab('schedule')" id="nav-schedule" class="popup-item"><i data-lucide="calendar-clock" class="w-5 h-5"></i><span data-nav-label>My Schedule</span></button>
+        <button type="button" onclick="setTeamSubTab('certificates')" id="nav-certificates" class="popup-item"><i data-lucide="badge-check" class="w-5 h-5"></i><span data-nav-label>Certificates</span></button>
+        <button type="button" onclick="setTeamSubTab('report')" id="nav-report" class="popup-item"><i data-lucide="file-chart-column" class="w-5 h-5"></i><span data-nav-label>Reports</span></button>
+        <button type="button" onclick="openTeamProfile()" class="popup-item"><i data-lucide="contact" class="w-5 h-5"></i><span>Profile</span></button>
+        <button type="button" onclick="logout()" class="popup-item border-t border-slate-100 mt-1 text-red-500"><i data-lucide="log-out" class="w-5 h-5"></i><span>Logout</span></button>
+    </nav>
 
     <!-- NOTIFICATION DROPDOWN -->
     <div id="notif-popup" class="notif-popup">
@@ -287,7 +304,7 @@
     </div>
 
     <!-- MAIN APP CONTENT -->
-    <div id="app-layout" class="flex-1 overflow-y-auto p-3 md:p-6 lg:p-8 relative scroll-smooth max-w-5xl mx-auto w-full main-container opacity-0 transition-opacity duration-300 pointer-events-none">
+    <div id="app-layout" class="flex-1 overflow-y-auto p-3 md:p-6 lg:p-8 relative scroll-smooth w-full main-container opacity-0 transition-opacity duration-300 pointer-events-none">
 
         <!-- DASHBOARD TAB -->
         <div id="tview-dashboard" class="tab-view space-y-5 animate-fade-in">
@@ -581,7 +598,7 @@
         let teamSchedulePageSize = 30;
         let scheduleConfig = {}, festSetup = normalizeFestSetup(), registrationConfig = normalizeRegistrationConfig(), teamRegistrationPolicy = normalizeTeamRegistrationPolicy();
         let activeScheduleShare = null;
-        const applyFestCapabilities = () => { const show=scheduleEnabled(festSetup)&&festSetup.publicModules.schedule!==false; document.getElementById('nav-schedule')?.classList.toggle('hidden',!show); document.getElementById('tview-schedule')?.classList.toggle('hidden',!show); if(!show&&currentTab==='schedule') setTeamSubTab('dashboard'); };
+        const applyFestCapabilities = () => { const show=scheduleEnabled(festSetup)&&festSetup.publicModules.schedule!==false; document.getElementById('nav-schedule')?.classList.toggle('hidden',!show); document.getElementById('tview-schedule')?.classList.toggle('hidden',!show || currentTab!=='schedule'); if(!show&&currentTab==='schedule') setTeamSubTab('dashboard'); };
         let homeConfig = {};
         let publicConfig = {};
         let isSplashDone = false;
@@ -607,15 +624,61 @@
         const popupMenu = document.getElementById("popupMenu");
         const overlay = document.getElementById("overlay");
 
-        menuBtn.addEventListener("click", () => {
+        const desktopMenu = matchMedia('(min-width: 768px)');
+        let compact = false;
+        try { compact = localStorage.getItem('team-nav-compact') === 'true'; } catch {}
+        function syncMenu() {
+            const desktop = desktopMenu.matches;
+            const expanded = desktop ? !compact : popupMenu.classList.contains('open');
+            document.body.classList.toggle('team-nav-compact', desktop && compact);
+            menuBtn.classList.toggle('active', !desktop && expanded);
+            menuBtn.setAttribute('aria-expanded', String(expanded));
+            menuBtn.title = desktop ? (expanded ? 'Collapse sidebar' : 'Expand sidebar') : (expanded ? 'Close navigation' : 'Open navigation');
+            menuBtn.setAttribute('aria-label', menuBtn.title);
+        }
+        function closeMenu() {
+            popupMenu.classList.remove('open');
+            syncMenu();
+        }
+        desktopMenu.addEventListener('change', () => {
+            closeMenu();
+            if (!document.getElementById('notif-popup').classList.contains('open')) overlay.classList.remove('show');
+        });
+        menuBtn.addEventListener('click', () => {
             document.getElementById('notif-popup').classList.remove('open');
-            menuBtn.classList.toggle("active"); popupMenu.classList.toggle("open");
-            if(popupMenu.classList.contains("open")) overlay.classList.add("show"); else overlay.classList.remove("show");
+            if (desktopMenu.matches) {
+                compact = !compact;
+                try { localStorage.setItem('team-nav-compact', String(compact)); } catch {}
+            } else popupMenu.classList.toggle('open');
+            overlay.classList.toggle('show', !desktopMenu.matches && popupMenu.classList.contains('open'));
+            syncMenu();
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && popupMenu.classList.contains('open')) {
+                closeMenu(); overlay.classList.remove('show'); menuBtn.focus();
+            }
+        });
+        syncMenu();
+        popupMenu.querySelectorAll('button').forEach(button => { button.title = button.textContent.trim(); });
+        const fullscreenButton = document.getElementById('team-fullscreen');
+        fullscreenButton.hidden = !document.fullscreenEnabled;
+        document.addEventListener('fullscreenchange', () => {
+            const active = Boolean(document.fullscreenElement);
+            fullscreenButton.title = active ? 'Exit full screen' : 'Enter full screen';
+            fullscreenButton.setAttribute('aria-label', fullscreenButton.title);
+            fullscreenButton.setAttribute('aria-pressed', String(active));
+            fullscreenButton.innerHTML = '<i data-lucide="' + (active ? 'minimize' : 'maximize') + '" class="w-5 h-5"></i>';
+            window.lucide?.createIcons?.();
+        });
+        fullscreenButton.addEventListener('click', async () => {
+            try {
+                if (document.fullscreenElement) await document.exitFullscreen();
+                else await document.documentElement.requestFullscreen();
+            } catch { showToast('Full screen is unavailable in this browser.', 'error'); }
         });
 
         overlay.addEventListener("click", () => {
-            menuBtn.classList.remove("active");
-            popupMenu.classList.remove("open");
+            closeMenu();
             overlay.classList.remove("show");
             document.getElementById('notif-popup').classList.remove('open');
             closeRegModal();
@@ -635,7 +698,7 @@
             const photo = document.getElementById('team-profile-photo');
             const fallback = `https://api.dicebear.com/8.x/initials/svg?seed=${encodeURIComponent(currentLeaderProfile.displayName || currentLeaderProfile.username || 'Leader')}`;
             if(photo) { photo.classList.add('opacity-0'); photo.onload = () => photo.classList.remove('opacity-0'); photo.onerror = () => { photo.onerror = null; photo.src = fallback; }; photo.src = currentLeaderProfile.photoUrl || fallback; }
-            menuBtn.classList.remove('active'); popupMenu.classList.remove('open'); overlay.classList.remove('show');
+            closeMenu(); overlay.classList.remove('show');
             const modal = document.getElementById('team-profile-modal'); modal.classList.remove('hidden'); modal.classList.add('flex');
             window.lucide?.createIcons?.();
         };
@@ -724,7 +787,7 @@
                 const el = document.getElementById(id);
                 if(!el || !value) return;
                 const label = el.querySelector('[data-nav-label]');
-                if(label) label.textContent = value;
+                if(label) { label.textContent = value; el.title = value; }
             };
             setText('nav-dashboard', cfg.dashboardLabel || 'Dashboard');
             setText('nav-available', cfg.eventsLabel || 'Events');
@@ -853,8 +916,7 @@
                 window.updateNotifBadge();
                 popup.classList.add('open');
                 overlay.classList.add('show');
-                document.getElementById('menuBtn').classList.remove('active');
-                document.getElementById('popupMenu').classList.remove('open');
+                closeMenu();
             }
         };
 
@@ -1042,9 +1104,10 @@ ${mentions}` : ''}`;
             document.querySelectorAll('.tab-view').forEach(e => e.classList.add('hidden'));
             document.getElementById('tview-'+t).classList.remove('hidden');
 
-            menuBtn.classList.remove("active"); popupMenu.classList.remove("open"); overlay.classList.remove("show");
+            closeMenu(); overlay.classList.remove("show");
             document.getElementById('notif-popup').classList.remove('open');
-            document.querySelectorAll('.popup-item').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.popup-item').forEach(el => { el.classList.remove('active'); el.removeAttribute('aria-current'); });
+            document.getElementById('nav-'+t).setAttribute('aria-current', 'page');
             document.getElementById('nav-'+t).classList.add('active');
 
             document.getElementById('page-title').innerText = { 'dashboard': 'Dashboard', 'selfreg':'Self Registration', 'available': 'Events', 'myreg': 'My Registrations', 'schedule': 'My Schedule', 'certificates':'Certificates & Posters', 'report': 'Reports' }[t];
