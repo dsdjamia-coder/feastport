@@ -8,52 +8,8 @@
   <title>Fest TV Display</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Manjari:wght@400;700&display=swap" rel="stylesheet">
-  <style>
-    html, body { touch-action: pan-x pan-y pinch-zoom; overscroll-behavior: auto; }
-    body { font-family: Inter, Manjari, sans-serif; background:#020617; color:#fff; overflow:hidden; }
-    @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-100%); } }
-    /* A calm crawl keeps Malayalam and long festival notices readable from a distance. */
-    .ticker { animation: ticker 60s linear infinite; }
-    .fullscreen-shell:fullscreen { background:#020617; }
-    .fullscreen-shell:-webkit-full-screen { background:#020617; }
-    .fullscreen-control { opacity:0; pointer-events:none; transform:translate(-50%,-10px); transition: opacity .2s ease, transform .2s ease; }
-    .fullscreen-control-zone:hover .fullscreen-control, .fullscreen-control-zone:focus-within .fullscreen-control { opacity:1; pointer-events:auto; transform:translate(-50%,0); }
-    .fullscreen-control[data-active="true"] { background: rgba(16,185,129,.9); }
-    @keyframes sceneIn{from{opacity:0;transform:scale(.97) translateY(24px)}to{opacity:1;transform:none}}@keyframes spotlight{from{opacity:0;filter:blur(12px);transform:scale(1.1)}to{opacity:1;filter:none;transform:none}}@keyframes tickerRise{from{opacity:0;transform:translateY(80px)}to{opacity:1;transform:none}}@keyframes confettiPop{0%{opacity:0;transform:scale(.6) rotate(-3deg)}70%{transform:scale(1.04) rotate(1deg)}100%{opacity:1;transform:none}}@keyframes scorePulse{50%{transform:scale(1.08);color:#fde047}}.scene-in{animation:sceneIn .55s ease-out both}.scene-spotlight{animation:spotlight .75s ease-out both}.scene-ticker-rise{animation:tickerRise .65s cubic-bezier(.2,.9,.2,1) both}.scene-confetti{animation:confettiPop .8s ease-out both}.score-pulse{animation:scorePulse .7s ease-in-out}.glass { background: rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.16); backdrop-filter: blur(10px); }
-    .tv-section-hidden{display:none!important}.tv-pos-left{margin-right:auto}.tv-pos-center{margin-left:auto;margin-right:auto;text-align:center}.tv-pos-right{margin-left:auto;text-align:right}
-    :root {font-size:clamp(12px,1.65vh,19px)}
-    #fullscreen-shell main {padding:2vh 2vw;gap:1.6vh}
-    #tv-header {margin:0;flex-wrap:nowrap;gap:1rem}
-    #tv-logo-section {width:3.2rem;height:3.2rem;flex:none;margin:0}
-    #tv-title {font-size:2rem;overflow-wrap:anywhere}
-    #tv-subtitle {font-size:1rem;margin:0}
-    #clock {padding:.4rem .9rem;font-size:1.6rem;white-space:nowrap}
-    #tv-ticker-section {margin:0;height:3rem;flex:none;background:#192944}
-    #ticker {font-size:1.45rem}
-    #main-grid {gap:1rem;overflow:hidden;padding:0;grid-template-rows:minmax(0,1fr)}
-    #main-grid>div {min-width:0;padding:1.5rem;border-radius:1rem;overflow:hidden}
-    #main-grid>div:only-child {grid-column:1/-1!important}
-    #main-grid h2 {font-size:2rem;line-height:1.15;color:#e2e8f0}
-    #main-grid h3 {font-size:3.2rem;line-height:1.12}
-    #main-grid h2,#main-grid h3,#main-grid .result-name,#live-scene h2,#live-scene h3 {overflow-wrap:anywhere}
-    .result-name {display:block;white-space:normal}
-    .score-line {display:grid;grid-template-columns:2em minmax(0,1fr) auto;align-items:center;gap:.6rem;margin-top:.55rem;padding:.6rem;border-left:.3rem solid var(--team);background:#ffffff0c;font-size:1.35rem}
-    .score-line span {overflow-wrap:anywhere}
-    #main-grid [data-feature] {display:flex;flex-direction:column;justify-content:center}
-    #live-scene h2 {font-size:clamp(2rem,4vw,4.5rem);line-height:1.12}
-    #live-scene h3 {font-size:3.1rem}
-    #live-scene .scale-105 {transform:none}
-    #live-scene {padding:5vh 4vw}
-    .result-caption,.place-label {font-size:1.1rem;font-weight:650;color:#99d9ed}
-    .result-caption {display:flex;align-items:center;justify-content:space-between;margin-bottom:.65rem}
-    .result-caption time,.winner-details,.recent-row small {color:#bbc6d4}
-    .feature-result {background:linear-gradient(125deg,#132b41ed,#101a2de8)}
-    .winner-line {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:1.4rem;border-top:1px solid #ffffff26;padding-top:2rem;margin-top:2rem}
-    .portrait {width:6rem;height:6rem;object-fit:cover;border-radius:1rem;display:grid;place-items:center;background:#284761;color:#deefff;font-size:3rem}
-    .winner-details {margin-top:.6rem;font-size:1.2rem}
-    .recent-row {padding:1rem 0;border-bottom:1px solid #ffffff26;font-size:1.35rem;overflow-wrap:anywhere}
-    .recent-row b {font-size:1.65rem;line-height:1.15}
-  </style>
+
+<link rel="stylesheet" href="./tv-canvas.css">
 </head>
 <body class="h-screen">
   <div id="fullscreen-shell" class="fullscreen-shell fixed inset-0 overflow-hidden bg-slate-950">
@@ -61,40 +17,23 @@
   <video id="bg-video" class="fixed inset-0 h-full w-full object-cover hidden opacity-50" autoplay muted playsinline></video><iframe id="bg-youtube" class="pointer-events-none fixed inset-0 hidden h-full w-full scale-[1.2] opacity-50" title="YouTube background video" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>
   <div id="tv-overlay" class="fixed inset-0 bg-black/35"></div>
 
-  <main class="relative z-10 h-screen flex flex-col p-10">
-    <header id="tv-header" class="mb-8 flex flex-wrap items-center gap-5">
-      <div id="tv-logo-section" class="h-20 w-20 overflow-hidden rounded-2xl border border-white/20 bg-white/10"><img id="tv-fest-logo" class="hidden h-full w-full object-cover" alt="Fest logo"><span id="tv-logo-fallback" class="flex h-full w-full items-center justify-center text-xl font-black">FM</span></div>
-      <div id="tv-name-section" class="min-w-0">
-        <h1 id="tv-title" class="text-6xl font-black tracking-tight">FEST LIVE</h1>
-        <p id="tv-subtitle" class="text-white/60 text-xl font-bold mt-2">Live results, standings and announcements</p>
-      </div>
-      <div id="clock" class="text-4xl font-black glass rounded-3xl px-8 py-5"></div>
-    </header>
-
-    <section id="main-grid" class="grid min-h-0 flex-1 auto-rows-fr grid-cols-12 gap-6 overflow-y-auto pr-1"></section>
-
-    <div id="live-scene" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/95 p-10"></div>
-    <div id="queue-status" class="fixed right-10 top-10 z-50 hidden rounded-full bg-red-600 px-5 py-2 text-lg font-black shadow-2xl"></div>
-    <footer id="tv-ticker-section" class="h-20 mt-8 bg-red-700 overflow-hidden flex items-center rounded-2xl border border-white/10">
-      <div id="ticker" class="ticker whitespace-nowrap text-3xl font-black uppercase tracking-wider pl-[100%]">Welcome to Fest Live</div>
-    </footer>
-  </main>
+  <div id="broadcast-canvas"><div id="layer-plane" style="display:contents"></div></div>
+  <div hidden><img id="tv-fest-logo" alt=""><span id="tv-logo-fallback"></span></div>
 
   <div class="fullscreen-control-zone fixed left-1/2 top-0 z-[70] h-20 w-96 -translate-x-1/2" aria-label="Fullscreen control area"><button id="fullscreen-toggle" type="button" class="fullscreen-control absolute left-1/2 top-3 rounded-full border border-white/20 bg-slate-950/80 px-5 py-3 text-sm font-black uppercase tracking-wide text-white shadow-2xl backdrop-blur" aria-pressed="false" title="Move the mouse to the top center, then click to hide browser bars while casting to TV">⛶ Full Screen</button></div>
   <div id="fullscreen-hint" class="pointer-events-none fixed left-1/2 top-20 z-[70] hidden -translate-x-1/2 rounded-full bg-amber-400 px-5 py-2 text-sm font-black text-slate-950 shadow-2xl">Allow full screen from the browser prompt</div>
   </div>
 
   <script type="module">
+    import {resultPlaces,podiumPlace,revealOrder} from './tv-playback.js';
+    import {loadLayout,layerStyle,timings} from './tv-layout.js';
     import { db, auth } from './firebase-config.js';
     import { eventContributesToTeamScore, normalizeFestSetup, teamColor } from './fest-config.js';
     import { normalizeBranding, brandingName, applyBase64Image } from './branding-config.js';
     import { serverTimestamp, setDoc, collection, onSnapshot, doc, query, where } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
     import { signInAnonymously } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 
-    let tvConfig = {}, tvControl = {}, homeBranding=normalizeBranding(), results = [], events = [], students = [], participants = [], registrations = [], teams = [], teamDisplayNames = {}, festSetup = normalizeFestSetup(),resultQueue=[],presenting=false,resultsReady=false,controlRunId=0,previousScoreMap={},lastDashboardHash='',slideIndex=0;
-    // These fixed holds deliberately favour readability on a venue screen. They are not
-    // operator controls, so every TV uses the same clear, predictable presentation.
-    const PRESENTATION_TIMING = Object.freeze({ programmeIntroSeconds:6, revealSeconds:5, resultSeconds:8, leaderboardSeconds:12, slideSeconds:10 });
+    let tvConfig = {}, tvControl = {}, homeBranding=normalizeBranding(), results = [], events = [], students = [], participants = [], registrations = [], teams = [], teamDisplayNames = {}, festSetup = normalizeFestSetup(),resultQueue=[],presenting=false,resultsReady=false,slideIndex=0;
     const defaults = () => ({ title:homeBranding.configured?`${brandingName(homeBranding)} LIVE`:'FEST MANAGEMENT', ticker:homeBranding.configured?`Welcome to ${brandingName(homeBranding)} • Results • Updates`:'Live display is awaiting festival setup', show:{results:true,officialLatest:true,recentResults:true,leaderboard:true,announcements:true,media:true,videos:true,logo:true,name:true,subtitle:true,clock:true,ticker:true}, background:{color:'#020617', imageUrl:'', videoUrl:'', slides:[],videos:[]},announcements:['Stay tuned for live updates.'],interruptPolicy:'after-current', sections:{} });
     const fullscreenRoot = () => document.getElementById('fullscreen-shell') || document.documentElement;
     const fullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -104,18 +43,17 @@
     document.addEventListener('fullscreenchange',setFullscreenLabel);document.addEventListener('webkitfullscreenchange',setFullscreenLabel);document.addEventListener('keydown',event=>{if(event.key?.toLowerCase()==='f'&&!event.metaKey&&!event.ctrlKey&&!event.altKey){toggleFullscreen();}});
 
     const draftPreview=new URLSearchParams(location.search).has('preview');
-    let teamColors={},dashboardTick=0,remaining=0,nextResult='',signalEnabled=false,signalPending=false,controlLoaded=false;
+    let teamColors={},dashboardTick=0,remaining=0,nextResult='',signalEnabled=false,signalPending=false,signalQueued=false,controlLoaded=false;
     async function reportDisplay(){
-      if(!signalEnabled||!controlLoaded||signalPending)return;
+      if(!signalEnabled||!controlLoaded)return;
+      if(signalPending){signalQueued=true;return;}
       signalPending=true;
       try{
-        await setDoc(doc(db,'tvStatus','display'),{seenAt:serverTimestamp(),mode:presenting?'Results':cfg().control.mode==='results'?'Dashboard':cfg().control.mode,remaining,next:nextResult.slice(0,240)});
+        await setDoc(doc(db,'tvStatus','display'),{seenAt:serverTimestamp(),mode:presenting?'Results':cfg().control.mode==='results'?'Dashboard':cfg().control.mode,remaining,next:nextResult.slice(0,240),plan:tvControl.updatedAt||0,paused,canNext:presenting?remaining>0:!finishedResults&&!held});
       }catch(error){console.warn('Display status unavailable',error.code);}
-      finally{signalPending=false;}
+      finally{signalPending=false;if(signalQueued){signalQueued=false;reportDisplay();}}
     }
-    const sectionDefaults={logo:{el:'tv-logo-section',order:1,position:'left'},name:{el:'tv-name-section',order:2,position:'left'},subtitle:{el:'tv-subtitle',order:3,position:'left'},clock:{el:'clock',order:4,position:'right'},ticker:{el:'tv-ticker-section',order:9,position:'bottom'}};
-    function applySectionLayout(c){Object.entries(sectionDefaults).forEach(([key,def])=>{const el=document.getElementById(def.el),section=c.sections?.[key]||{},visible=c.show?.[key]!==false&&section.visible!==false;if(!el)return;el.classList.toggle('tv-section-hidden',!visible);el.style.order=String(Number(section.order||def.order));el.classList.remove('tv-pos-left','tv-pos-center','tv-pos-right');if(['left','center','right'].includes(def.position))el.classList.add(`tv-pos-${def.position}`);});const ticker=document.getElementById('tv-ticker-section');if(ticker){ticker.style.order='99';ticker.classList.add('mt-8');ticker.classList.remove('mb-8');}}
-    const cfg = () => {const base=defaults(),controlContent=tvControl.content||{},videoUrls=Array.isArray(tvControl.videoUrls)&&tvControl.videoUrls.length?tvControl.videoUrls.filter(Boolean):[tvControl.videoUrl].filter(Boolean);return { title: tvConfig.title || base.title, ticker: tvConfig.ticker || base.ticker, show:{...base.show, ...(tvConfig.show||{}), ...controlContent}, background:{...base.background, ...(tvConfig.background||{})},control:{mode:tvControl.mode||'dashboard',animationStyle:tvControl.animationStyle||'cinematic',selectedResultIds:Array.isArray(tvControl.selectedResultIds)?tvControl.selectedResultIds:[],videoUrls,imageUrls:Array.isArray(tvControl.imageUrls)?tvControl.imageUrls:[],afterQueue:tvControl.afterQueue||'dashboard'},announcements:Array.isArray(tvConfig.announcements)?tvConfig.announcements:base.announcements,timing:PRESENTATION_TIMING,interruptPolicy:tvControl.interruptPolicy||tvConfig.interruptPolicy||base.interruptPolicy, sections:{...(base.sections||{}),...(tvConfig.sections||{}),...(tvControl.sections||{})} };};
+    const cfg = () => {const base=defaults(),controlContent=tvControl.content||{},videoUrls=Array.isArray(tvControl.videoUrls)&&tvControl.videoUrls.length?tvControl.videoUrls.filter(Boolean):[tvControl.videoUrl].filter(Boolean);return { title: tvConfig.title || base.title, ticker: tvConfig.ticker || base.ticker, show:{...base.show, ...(tvConfig.show||{}), ...controlContent}, background:{...base.background, ...(tvConfig.background||{})},control:{mode:tvControl.mode||'dashboard',animationStyle:tvControl.animationStyle||'cinematic',selectedResultIds:Array.isArray(tvControl.selectedResultIds)?tvControl.selectedResultIds:[],videoUrls,imageUrls:Array.isArray(tvControl.imageUrls)?tvControl.imageUrls:[],afterQueue:tvControl.afterQueue||'dashboard'},announcements:Array.isArray(tvConfig.announcements)?tvConfig.announcements:base.announcements,timing:timings(tvControl.timing),interruptPolicy:tvControl.interruptPolicy||tvConfig.interruptPolicy||base.interruptPolicy, sections:{...(base.sections||{}),...(tvConfig.sections||{}),...(tvControl.sections||{})} };};
     const teamName = value => String(teamDisplayNames?.[value] || value || 'Team');
     const animationClass = () => ({spotlight:'scene-spotlight','ticker-rise':'scene-ticker-rise',confetti:'scene-confetti'}[cfg().control.animationStyle] || 'scene-in');
     const resultEvent = r => events.find(e=>e.id===r.eventId)||r;
@@ -135,27 +73,16 @@
       return winnerDetail(r,first).name || winnerDetail(r,first).fullName || first;
     }
 
-    const sleep = ms => new Promise(resolve=>setTimeout(resolve,ms));
     const person = id => participantForWinner(id) || {};
     const personName = (r,id) => winnerDetail(r,id).name || winnerDetail(r,id).fullName || id || 'Winner';
-    const resultPlaces = r => Array.isArray(r.places)&&r.places.length?r.places.map((p,i)=>({label:p.label||['First','Second','Third'][i]||`Position ${i+1}`,winners:p.winners||[],value:p.earnedValue??p.value??0})):[['first','First'],['second','Second'],['third','Third']].map(([key,label])=>({label,winners:Array.isArray(r.winners?.[key])?r.winners[key]:[r.winners?.[key]].filter(Boolean),value:r.points?.[key]||0})).filter(p=>p.winners.length);
-    const podiumPlace = (places,rank) => places.find(place=>new RegExp(`\\b(${rank===1?'first|1st|one':rank===2?'second|2nd|two':'third|3rd|three'})\\b`,'i').test(place.label)) || places[rank-1];
-    const revealOrder = places => [podiumPlace(places,3),podiumPlace(places,2),podiumPlace(places,1)].filter(Boolean);
     const eventName = r => events.find(e=>e.id===r.eventId)?.name || r.eventName || 'Event';
     const h = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     const eventMeta = r => { const e=resultEvent(r); return {name:eventName(r),category:r.category||e.category||e.section||'General',stage:r.stage||e.stage||e.venue||'Main stage',gender:r.gender||e.gender||'Open',type:resultType(r)||'Individual'}; };
     const timeValue = v => typeof v?.toMillis==='function'?v.toMillis():typeof v?.seconds==='number'?v.seconds*1000:Number(v||0);
     const publishTime = r => timeValue(r.publishedAt||r.updatedAt||r.timestamp);
     const fmtTime = t => t ? new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'}).format(new Date(t)) : 'Live';
-    const rankTone = i => ['from-yellow-300 to-amber-500 text-slate-950','from-slate-200 to-slate-400 text-slate-950','from-orange-300 to-orange-700 text-white'][i] || 'from-indigo-300 to-blue-500 text-white';
-    const placeIcon = i => ['🥇','🥈','🥉'][i] || '🏅';
     const winnerProfiles = (r,place) => (place.winners||[]).map(id => { const profile=person(id),detail=winnerDetail(r,id),isGroup=resultType(r)==='Group',team=teamName(winnerTeam(r,id)),name=isGroup?team:personName(r,id); return {id,profile,isGroup,team,name,photo:detail.photoData||detail.photoUrl||profile.photoData||profile.photoUrl||'',chest:detail.chestNo||profile.chestNo||'-'}; });
     const primaryWinner = r => { const firstPlace=resultPlaces(r)[0]||{winners:[],value:0,label:'Winner'}; return winnerProfiles(r,firstPlace)[0] || {name:winnerLabel(r),team:teamName(winnerTeam(r,(firstPlace.winners||[])[0])),chest:'-',photo:'',profile:{},isGroup:resultType(r)==='Group'}; };
-    const sectionOrder=(c,key,fallback)=>Number(c.sections?.[key]?.order||fallback);
-    const sectionVisible=(c,key,legacy)=>c.show?.[key]!==false&&c.sections?.[key]?.visible!==false&&(legacy?c.show?.[legacy]!==false:true);
-    const resultSequenceEnabled=()=>sectionVisible(cfg(),'officialLatest','results');
-    const dashboardLayouts=Object.freeze({officialLatest:{columns:8},leaderboard:{columns:4,compact:true},recentResults:{columns:4},announcements:{columns:4},media:{columns:4,compact:true}});
-    const cardAttrs=(key)=>{const layout=dashboardLayouts[key]||{columns:6},compact=layout.compact===true||layout.columns<=4,scale=layout.columns<=4?.78:layout.columns<=6?.88:1;return ` data-tv-compact="${compact}" ${key==='officialLatest'?'data-feature':''} style="grid-column:span ${layout.columns}/span ${layout.columns};font-size:${scale}em;"`;};
     const metaChips = (m,centered=false) => `<div class="mt-4 flex flex-wrap gap-3 text-sm font-black uppercase tracking-wide text-white/75 ${centered?'justify-center':''}"><span class="rounded-full bg-white/10 px-4 py-2">${h(m.category)}</span><span class="rounded-full bg-white/10 px-4 py-2">${h(m.stage)}</span><span class="rounded-full bg-white/10 px-4 py-2">${h(m.gender)}</span><span class="rounded-full bg-white/10 px-4 py-2">${h(m.type)}</span></div>`;
     function renderHeroResult(result,attrs=''){
       if(!result)return `<div${attrs} class="glass"><h2>Awaiting first result</h2></div>`;
@@ -176,23 +103,51 @@
       }).join('')||'<p class="winner-details">No earlier results yet</p>'}</div>`;
     }
     let dashboardPages=1;
-    const recentPageSize=()=>innerHeight/innerWidth>0.45?2:1;
+    function rowCapacity(key,rowHeight){
+      const layer=layout.dashboard.find(l=>l.key===key);
+      const rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||16;
+      return Math.max(1,Math.floor((innerHeight*layer.h/100-innerWidth*.068)/(rowHeight*rem)));
+    }
+    const recentPageSize=()=>rowCapacity('recentResults',9);
     function rowPage(rows,size){
       const page=Math.floor(dashboardTick/dashboardPages)%Math.max(1,Math.ceil(rows.length/size));
       const offset=page*size;
       return {items:rows.slice(offset,offset+size),offset};
     }
     function renderLeaderboardCard(limit=6,attrs=''){
-      const page=rowPage(scores(),Math.min(limit,innerHeight<850?4:5));
+      const page=rowPage(scores(),rowCapacity('leaderboard',4.1));
       return `<div${attrs} class="glass"><h2>Team standings</h2><div class="mt-5">${page.items.map(([team,points],i)=>
         `<div class="score-line" style="--team:${teamColor(team,teamColors)}"><small>${page.offset+i+1}</small><span>${h(teamName(team))}</span><b>${h(points)} pts</b></div>`
       ).join('')||'No team points yet'}</div></div>`;
     }
     function renderAnnouncement(c,attrs=''){const message=c.announcements[Math.floor(dashboardTick/dashboardPages)%Math.max(1,c.announcements.length)]||'Stay tuned for live updates.',length=message.length,textSize=length>420?'text-xl':length>260?'text-2xl':length>140?'text-3xl':'text-4xl';return `<div${attrs} class="col-span-4 glass rounded-[2rem] p-8"><p class="text-sm font-black uppercase tracking-[.3em] text-blue-200">Announcement</p><p class="mt-4 ${textSize} font-black leading-tight text-white/90">${h(message)}</p></div>`;}
     function renderMediaFocus(attrs=''){ const c=cfg(), media=[...(c.background.slides||[]).map(url=>({type:'image',url})),...(c.show.videos===true?(c.background.videos||[]):[]).map(url=>({type:'video',url}))],item=media[Math.floor(dashboardTick/dashboardPages)%Math.max(1,media.length)]; return `<div${attrs} class="col-span-7 glass rounded-[2rem] p-5"><h2 class="mb-4 text-3xl font-black text-blue-200">Media Wall</h2>${item ? item.type==='video'?(youtubeEmbed(item.url,false)?`<iframe src="${h(youtubeEmbed(item.url,false))}" class="h-[340px] w-full rounded-[1.5rem]" title="YouTube playlist video" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>`:`<video src="${h(item.url)}" class="h-[340px] w-full rounded-[1.5rem] object-cover" autoplay muted playsinline></video>`):`<img src="${h(item.url)}" class="h-[340px] w-full rounded-[1.5rem] object-cover" alt="slide">` : '<div class="grid h-[340px] place-items-center rounded-[1.5rem] bg-white/10 text-2xl font-black text-white/50">No media configured</div>'}</div>`; }
-    const controlPlaylistActive=()=>{const c=cfg();return c.show.videos===true&&['video-only','media'].includes(c.control.mode)&&c.control.videoUrls.length>0;};
-    const controlPlaylistLoops=()=>controlPlaylistActive()&&cfg().control.videoUrls.length===1;
-    const advanceVideoPlaylist=()=>{if(!controlPlaylistActive()||controlPlaylistLoops())return;slideIndex++;lastDashboardHash='';render();};
+    function mediaItems(c=cfg()){
+      if(!['video-only','media'].includes(c.control.mode))return [];
+      return [...(c.show.videos?c.control.videoUrls:[]).map(url=>({type:'video',url})),
+        ...c.control.imageUrls.map(url=>({type:'image',url}))];
+    }
+    function advanceMedia(){
+      if(paused||held||activatePending())return;
+      const items=mediaItems();
+      if(items.length&&slideIndex+1>=items.length){
+        if(tvControl.afterMedia==='dashboard'){dashboard();return;}
+        if(tvControl.afterMedia==='hold'){
+          held=true;clearTimeout(tickTimer);onEnd=null;reportDisplay();return;
+        }
+      }
+      if(items.length===1&&items[0].type==='video'){
+        const v=document.getElementById('bg-video');
+        if(v.getAttribute('src'))v.currentTime=0;
+        const y=document.getElementById('bg-youtube');if(y.hasAttribute('src'))y.removeAttribute('src');
+      }
+      slideIndex=items.length?(slideIndex+1)%items.length:slideIndex+1;
+      dashboardTick++;render();rotateMedia();
+    }
+    function mediaEnded(){
+      const items=mediaItems();
+      if(items[slideIndex]?.type==='video')advanceMedia();
+    }
     function youtubeEmbed(value,loop=true){try{const url=new URL(value),host=url.hostname.replace(/^www\./,'');let id='';if(host==='youtu.be')id=url.pathname.split('/').filter(Boolean)[0]||'';else if(host==='youtube.com'||host==='m.youtube.com'||host==='music.youtube.com'){if(url.pathname==='/watch')id=url.searchParams.get('v')||'';else if(/^\/(shorts|embed|live)\//.test(url.pathname))id=url.pathname.split('/')[2]||'';}if(!/^[a-zA-Z0-9_-]{6,15}$/.test(id))return '';const query=new URLSearchParams({autoplay:'1',mute:'1',controls:'0',playsinline:'1',rel:'0',modestbranding:'1',enablejsapi:'1',origin:location.origin});if(loop){query.set('loop','1');query.set('playlist',id);}return `https://www.youtube.com/embed/${id}?${query}`;}catch(_){return '';}}
     function scores() {
       const map = {}; teams.forEach(t => map[t] = 0);
@@ -207,105 +162,215 @@
       return Object.entries(map).sort((a,b) => b[1] - a[1]);
     }
 
+    let layout=loadLayout(),studioView=null,activeSlide=null,paused=false,pending=null,held=false,finishedResults=false;
+    const canvas=document.getElementById('broadcast-canvas'),plane=document.getElementById('layer-plane');
+    const demoResult={eventId:'sample-preview',eventName:'Intercollegiate English storytelling and dramatic interpretation',places:[
+      {label:'First',winners:['one'],value:10},{label:'Second',winners:['two'],value:7},{label:'Third',winners:['three'],value:5}
+    ],winnerDetails:{one:{name:'Alexandra Elizabeth Christopher Johnson',team:'Copper',chestNo:'101'},two:{name:'Jordan Lee',team:'Blue'},three:{name:'Morgan Davis',team:'Green'}}};
+    function tile(profile,place){
+      if(!profile)return '';
+      return `<div class="winner-tile">${profile.photo?`<img src="${h(profile.photo)}" alt="">`:''}<small>${h(place.label)}</small><strong>${h(profile.name)}</strong><small>${h(profile.team)} · +${h(place.value)} pts</small></div>`;
+    }
+    function drawCanvas(scene,content,page=1){
+      canvas.hidden=false;
+      const keep=new Set();
+      layout[scene].forEach((item,i)=>{
+        if(!item.visible||(item.page&&item.page!==page))return;
+        keep.add(item.key);
+        let el=plane.querySelector('[data-key="'+item.key+'"]');
+        if(!el){el=document.createElement('div');el.className='broadcast-layer';el.dataset.key=item.key;plane.append(el);}
+        el.style.cssText=layerStyle(item,i);
+        const typeScale={clock:.58,name:.78,subtitle:.57,ticker:.42}[item.key];
+        if(typeScale)el.style.fontSize=(item.h*typeScale)+'vh';
+        const html=content[item.key]||'';
+        if(el._html!==html){el.innerHTML=html;el._html=html;}
+      });
+      for(const el of [...plane.children])if(!keep.has(el.dataset.key))el.remove();
+    }
+    function drawResult(scene,result,place,profile){
+      const places=resultPlaces(result),content={event:h(eventName(result)),winner:tile(profile,place)};
+      for(const [i,key] of ['first','second','third'].entries()){
+        const rank=podiumPlace(places,i+1);if(rank){
+          const profiles=winnerProfiles(result,rank);
+          if(profiles.length)content[key]=tile({...profiles[0],name:profiles.map(p=>p.name).join(' · '),team:[...new Set(profiles.map(p=>p.team))].join(' · ')},rank);
+        }
+      }
+      drawCanvas(scene,content);
+    }
+    function positionMedia(screen,item){
+      const slot=layout.dashboard.find(layer=>layer.key==='media');
+      const inside=tvControl.mode==='media'&&item?.type==='video'&&slot.visible&&(!slot.page||slot.page===screen);
+      const overlay=document.getElementById('tv-overlay');
+      for(const id of ['bg-video','bg-youtube']){
+        const player=document.getElementById(id);
+        if(inside){
+          if(player.parentNode!==canvas)canvas.append(player);
+          player.style.cssText=layerStyle(slot,layout.dashboard.indexOf(slot))+';position:absolute;right:auto;bottom:auto;transform:none;object-fit:contain;opacity:1;background:#020617;border-radius:1vw';
+        }else{
+          if(player.parentNode===canvas)overlay.before(player);
+          player.style.cssText='';
+        }
+      }
+    }
+    function renderBoard(c){
+      const all=publishedResults().slice().sort((a,b)=>publishTime(b)-publishTime(a));
+      if(studioView?.sample)all.unshift(demoResult);
+      if(studioView&&studioView.scene!=='dashboard'){
+        const result=all[0]||demoResult,place=resultPlaces(result)[0]||demoResult.places[0];
+        drawResult(studioView.scene,result,place,winnerProfiles(result,place)[0]);return;
+      }
+      const order=tvControl.screenOrder||[1,2,3];
+      const pages=order.filter(n=>layout.dashboard.some(l=>l.visible&&l.page===n));
+      dashboardPages=Math.max(1,pages.length);
+      const page=studioView?.page||pages[dashboardTick%dashboardPages]||1;
+      const logo=document.getElementById('tv-fest-logo');
+      const playlistItem=mediaItems(c)[slideIndex];
+      drawCanvas('dashboard',{
+        name:h(c.title),subtitle:'Live results, standings and announcements',
+        clock:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),
+        logo:logo.getAttribute('src')?`<img alt="" src="${h(logo.src)}">`:'<span class="logo-initials">FM</span>',
+        ticker:`<div class="ticker">${h(c.ticker)}</div>`,
+        officialLatest:renderHeroResult(all[0]),recentResults:renderRecentResults(all.slice(1)),leaderboard:renderLeaderboardCard(),
+        announcements:renderAnnouncement(c),media:c.control.mode==='media'&&playlistItem?
+          (playlistItem.type==='image'?`<img class="wall-image" src="${h(playlistItem.url)}" alt="Media slide">`:''):renderMediaFocus()
+      },page);positionMedia(page,playlistItem);
+    }
     function render() {
       const c = cfg();
-      if(presenting)return;
-      const videoOnly = c.control.mode === 'video-only';
-      document.querySelector('main').classList.toggle('hidden', videoOnly);
+      if(presenting||paused)return;
+      const videoOnly = !studioView&&c.control.mode === 'video-only';
+      canvas.hidden=videoOnly;
       document.getElementById('tv-overlay')?.classList.toggle('hidden', videoOnly);
-      document.getElementById('tv-title').textContent = c.title;applySectionLayout(c);
-      document.getElementById('ticker').textContent = c.ticker;
       const bg = document.getElementById('bg');
       bg.style.background = c.background.imageUrl ? `url('${c.background.imageUrl}') center/cover` : c.background.color;
-      const controlMedia = ['video-only','media'].includes(c.control.mode),videoEnabled=c.show.videos===true,playlist=controlMedia&&c.control.videoUrls.length?c.control.videoUrls:[c.background.videoUrl].filter(Boolean),activeVideo=videoEnabled?playlist[slideIndex%Math.max(1,playlist.length)]:'',playlistMode=controlPlaylistActive()&&playlist.length>1;const video=document.getElementById('bg-video'),youtube=document.getElementById('bg-youtube'),youtubeUrl=videoEnabled?youtubeEmbed(activeVideo,!playlistMode):'';if(youtubeUrl){video.pause();video.removeAttribute('src');video.classList.add('hidden');if(youtube.dataset.source!==activeVideo){youtube.src=youtubeUrl;youtube.dataset.source=activeVideo;}youtube.classList.remove('hidden');youtube.classList.toggle('opacity-50',!videoOnly);}else if(activeVideo&&videoEnabled){youtube.removeAttribute('src');delete youtube.dataset.source;youtube.classList.add('hidden');video.loop=!playlistMode;if(video.dataset.source!==activeVideo){video.src=activeVideo;video.dataset.source=activeVideo;}video.classList.remove('hidden');video.classList.toggle('opacity-50',!videoOnly);video.play().catch(()=>{});}else{video.pause();video.removeAttribute('src');delete video.dataset.source;video.classList.add('hidden');youtube.removeAttribute('src');delete youtube.dataset.source;youtube.classList.add('hidden');}
-
-      if(videoOnly){bg.style.background = c.control.imageUrls[slideIndex%Math.max(1,c.control.imageUrls.length)] ? `url('${c.control.imageUrls[slideIndex%Math.max(1,c.control.imageUrls.length)]}') center/cover` : '#000';return;}
-      const recent = publishedResults().slice().sort((a,b)=>publishTime(b)-publishTime(a));
-      const enabled=['officialLatest','leaderboard','recentResults','announcements','media'].filter(key=>sectionVisible(c,key,['officialLatest','recentResults'].includes(key)?'results':undefined));
-      dashboardPages=Math.max(1,Math.ceil(enabled.length/2));
-      const cards = [];
-      if(sectionVisible(c,'officialLatest','results')) cards.push({key:'officialLatest',order:sectionOrder(c,'officialLatest',6),html:renderHeroResult(recent[0],cardAttrs('officialLatest'))});
-      if(sectionVisible(c,'leaderboard')) cards.push({key:'leaderboard',order:sectionOrder(c,'leaderboard',7),html:renderLeaderboardCard(6,cardAttrs('leaderboard'))});
-      if(sectionVisible(c,'recentResults','results')) cards.push({key:'recentResults',order:sectionOrder(c,'recentResults',8),html:renderRecentResults(recent.slice(1),cardAttrs('recentResults'))});
-      if(sectionVisible(c,'announcements')) cards.push({key:'announcements',order:sectionOrder(c,'announcements',9),html:renderAnnouncement(c,cardAttrs('announcements'))});
-      if(sectionVisible(c,'media')) cards.push({key:'media',order:sectionOrder(c,'media',10),html:renderMediaFocus(cardAttrs('media'))});
-      const start=(dashboardTick%dashboardPages)*2;
-      const visible=cards.sort((a,b)=>a.order-b.order).slice(start,start+2);
-      if(visible.length===2&&!visible.some(card=>card.key==='officialLatest')){
-        visible.forEach(card=>{card.html=card.html.replace(/grid-column:span 4\/span 4/,'grid-column:span 6/span 6');});
+      const items=mediaItems(c),item=items[slideIndex],activeVideo=item?.type==='video'?item.url:!items.length&&c.show.videos?c.background.videoUrl:'';
+      const video=document.getElementById('bg-video'),youtube=document.getElementById('bg-youtube');
+      const embed=youtubeEmbed(activeVideo,!items.length);
+      if(embed){
+        if(video.hasAttribute('src')){video.pause();video.removeAttribute('src');delete video.dataset.source;}
+        if(youtube.src!==embed)youtube.src=embed;
+      }else{
+        if(youtube.hasAttribute('src'))youtube.removeAttribute('src');
+        if(activeVideo){
+          video.loop=!items.length;
+          if(video.dataset.source!==activeVideo){video.src=activeVideo;video.dataset.source=activeVideo;}
+          if(video.paused&&!held)video.play().catch(()=>{});
+        }else if(video.hasAttribute('src')){video.pause();video.removeAttribute('src');delete video.dataset.source;}
       }
-      const html=visible.map(card=>card.html).join('') || '<div class="col-span-12 glass rounded-[2rem] p-10 text-center text-4xl font-black">No TV sections selected</div>';const hash=html+c.title+c.ticker+JSON.stringify(c.sections);if(hash!==lastDashboardHash&&!presenting){document.getElementById('main-grid').innerHTML=html;lastDashboardHash=hash;}
+      youtube.classList.toggle('hidden',!embed);video.classList.toggle('hidden',!!embed||!activeVideo);
+      for(const el of [youtube,video])el.classList.toggle('opacity-50',!videoOnly);
+      if(item?.type==='image')bg.style.backgroundImage='url('+JSON.stringify(item.url)+')';
+      if(item?.type==='image'){bg.style.backgroundSize='cover';bg.style.backgroundPosition='center';}
+      if(videoOnly){positionMedia(0,null);return;}
+      renderBoard(c);
     }
 
     window.addEventListener('resize',()=>{if(!presenting)render();});
-    function suspendVideos(){const background=document.getElementById('bg-video'),youtube=document.getElementById('bg-youtube');background.pause();background.removeAttribute('src');delete background.dataset.source;youtube.removeAttribute('src');delete youtube.dataset.source;document.querySelectorAll('#main-grid video').forEach(video=>{video.pause();video.removeAttribute('src');});document.querySelectorAll('#main-grid iframe').forEach(frame=>frame.removeAttribute('src'));}
-    function winnerCard(profile,place,index,featured=false,sidePodium=false){return `<div class="${featured?'scale-105':sidePodium?'scale-[.85] self-end origin-bottom':''} rounded-[2rem] bg-white/10 p-6 text-center ring-1 ring-white/10"><div class="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br ${rankTone(index)} text-3xl font-black">${placeIcon(index)}</div>${profile.photo?`<img src="${h(profile.photo)}" class="mx-auto h-36 w-36 rounded-[1.5rem] object-cover" alt="Winner">`:`<div class="mx-auto grid h-36 w-36 place-items-center rounded-[1.5rem] bg-white/10 text-5xl font-black">${h((profile.name||'W').charAt(0))}</div>`}<p class="mt-5 text-2xl font-black uppercase text-yellow-200">${h(place.label)}</p><h3 class="mt-2 text-4xl font-black leading-tight">${h(profile.name)}</h3><p class="mt-3 text-xl font-bold text-white/70">Chest ${h(profile.chest)} • ${h(profile.team)}</p><p class="mt-3 text-3xl font-black text-green-300">+${h(place.value||0)} pts</p></div>`;}
+    function suspendVideos(){const background=document.getElementById('bg-video'),youtube=document.getElementById('bg-youtube');background.pause();background.removeAttribute('src');delete background.dataset.source;youtube.removeAttribute('src');delete youtube.dataset.source;document.querySelectorAll('#broadcast-canvas video').forEach(video=>{video.pause();video.removeAttribute('src');});document.querySelectorAll('#broadcast-canvas iframe').forEach(frame=>frame.removeAttribute('src'));}
     function renderProgrammeIntro(m){return `<section class="${animationClass()} w-full max-w-7xl text-center"><p class="text-2xl font-black uppercase tracking-[.45em] text-red-400">Official Result</p><h2 class="mt-6 text-8xl font-black leading-tight">${h(m.name)}</h2>${metaChips(m,true)}</section>`;}
-    function renderFinalPodium(result,m,places){const first=podiumPlace(places,1),second=podiumPlace(places,2),third=podiumPlace(places,3),podiums=[{place:second,index:1,side:true},{place:first,index:0,featured:true},{place:third,index:2,side:true}].filter(item=>item.place);return `<section class="${animationClass()} w-full max-w-7xl"><p class="text-center text-2xl font-black uppercase tracking-[.4em] text-emerald-300">Congratulations</p><h2 class="mt-4 text-center text-7xl font-black">${h(m.name)}</h2><div class="mt-10 grid items-end gap-5 md:grid-cols-3">${podiums.map(({place,index,featured,side})=>winnerCard(winnerProfiles(result,place)[0]||{name:'Winner',team:'Team',chest:'-',photo:''},place,index,featured,side)).join('')}</div></section>`;}
-    let activeSequence=0;
-    function stopScene(){
-      activeSequence++;
-      presenting=false;
-      document.getElementById('live-scene').classList.add('hidden');
-      document.getElementById('live-scene').classList.remove('flex');
-      document.getElementById('queue-status').classList.add('hidden');
-      lastDashboardHash='';
+    let tickTimer=0,deadline=0,left=0,onEnd=null,slides=[],slidePosition=0,activeResult=null;
+    function schedule(ms,callback){
+      clearTimeout(tickTimer);left=ms;onEnd=callback;
+      if(paused)return;
+      deadline=performance.now()+ms;
+      tickTimer=setTimeout(()=>{onEnd=null;callback();},ms);
     }
-    async function showQueuedResults(){
-      if(presenting||!resultQueue.length)return;
-      const sequence=++activeSequence,scene=document.getElementById('live-scene'),status=document.getElementById('queue-status');
-      presenting=true;suspendVideos();
-      scene.classList.remove('hidden');scene.classList.add('flex');status.classList.remove('hidden');
-      let total=resultQueue.length,plan=controlRunId;
-      while(resultQueue.length&&cfg().control.mode==='results'){
-        if(plan!==controlRunId){total=resultQueue.length;plan=controlRunId;}
-        const result=resultQueue.shift(),places=resultPlaces(result),m=eventMeta(result);
-        remaining=resultQueue.length;nextResult=remaining?eventName(resultQueue[0]):'';reportDisplay();
-        status.textContent=`Result ${total-remaining} / ${total}`;
-        scene.innerHTML=renderProgrammeIntro(m);
-        await sleep(cfg().timing.programmeIntroSeconds*1000);
-        if(sequence!==activeSequence)return;
-        for(const place of revealOrder(places)){
-          for(const profile of winnerProfiles(result,place)){
-            scene.innerHTML=`<section class="${animationClass()} text-center"><p class="text-xl">${h(m.name)}</p>${winnerCard(profile,place,places.indexOf(place),true)}</section>`;
-            await sleep(cfg().timing.revealSeconds*1000);
-            if(sequence!==activeSequence)return;
-          }
-        }
-        scene.innerHTML=renderFinalPodium(result,m,places);
-        await sleep(cfg().timing.resultSeconds*1000);
-        if(sequence!==activeSequence)return;
+    function activatePending(){if(!pending)return false;const plan=pending;pending=null;activate(plan);return true;}
+    function rotateMedia(){
+      schedule(cfg().timing.slideSeconds*1000,()=>{
+        const item=mediaItems()[slideIndex];
+        if(item?.type!=='video'||document.getElementById('bg-video').error){advanceMedia();return;}
+        dashboardTick++;render();rotateMedia();
+      });
+    }
+    function dashboard(){
+      clearTimeout(tickTimer);onEnd=null;presenting=false;held=false;activeSlide=null;resultQueue=[];remaining=0;nextResult='';
+      canvas.className='';finishedResults=tvControl.mode==='results';tvControl={...tvControl,mode:'dashboard'};render();rotateMedia();reportDisplay();
+    }
+    function nextResultItem(){
+      if(activatePending())return;
+      if(!resultQueue.length){
+        if(tvControl.afterQueue==='repeat')resultQueue=controlledResults();
+        if(!resultQueue.length&&tvControl.afterQueue==='hold'&&activeSlide){held=true;reportDisplay();return;}
+        if(!resultQueue.length){dashboard();return;}
       }
-      stopScene();render();reportDisplay();
+      presenting=true;suspendVideos();
+      activeResult=resultQueue.shift();remaining=resultQueue.length;nextResult=remaining?eventName(resultQueue[0]):'';
+      const places=resultPlaces(activeResult),t=cfg().timing;
+      slides=[{kind:'intro',seconds:t.programmeIntroSeconds}];
+      for(const place of revealOrder(places))for(const profile of winnerProfiles(activeResult,place))slides.push({kind:'reveal',place,profile,seconds:t.revealSeconds});
+      slides.push({kind:'podium',seconds:t.resultSeconds});slidePosition=0;showSlide();reportDisplay();
+    }
+    function showSlide(){
+      activeSlide=slides[slidePosition];
+      if(activeSlide.kind==='intro'){
+        plane.replaceChildren();canvas.hidden=false;plane.innerHTML='<div class="grid h-full place-items-center">'+renderProgrammeIntro(eventMeta(activeResult))+'</div>';
+      }else{
+        if(slidePosition===1||activeSlide.kind==='podium')plane.replaceChildren();
+        drawResult(activeSlide.kind,activeResult,activeSlide.place,activeSlide.profile);
+        canvas.classList.remove('scene-in','scene-spotlight','scene-ticker-rise','scene-confetti');
+        void canvas.offsetWidth;canvas.classList.add(animationClass());
+      }
+      schedule(activeSlide.seconds*1000,()=>{if(++slidePosition<slides.length)showSlide();else nextResultItem();});
     }
     function startSelectedControlSequence(){
-      if(!resultsReady||cfg().control.mode!=='results')return;
-      resultQueue=controlledResults();
-      remaining=resultQueue.length;nextResult=remaining?eventName(resultQueue[0]):'';reportDisplay();
-      const run=controlRunId;
-      setTimeout(()=>{if(run===controlRunId)showQueuedResults();},cfg().interruptPolicy==='immediate'?0:cfg().timing.slideSeconds*1000);
+      if(!resultsReady||tvControl.mode!=='results'||presenting||studioView)return;
+      resultQueue=controlledResults();if(resultQueue.length)nextResultItem();
+    }
+    function activate(plan){
+      clearTimeout(tickTimer);onEnd=null;pending=null;paused=false;held=false;presenting=false;activeSlide=null;
+      finishedResults=false;tvControl=plan;if(plan.broadcastConfig)tvConfig=plan.broadcastConfig;controlLoaded=true;remaining=0;nextResult='';slideIndex=0;dashboardTick=0;
+      canvas.className='';layout=loadLayout(plan.layout,tvConfig,plan);plane.replaceChildren();render();rotateMedia();startSelectedControlSequence();reportDisplay();
     }
     function applyControl(plan){
-      tvControl=plan;controlLoaded=true;controlRunId++;
-      if(cfg().interruptPolicy==='immediate')stopScene();
-      resultQueue=[];remaining=0;nextResult='';slideIndex=0;dashboardTick=0;
-      lastDashboardHash='';if(!presenting)render();startSelectedControlSequence();reportDisplay();
+      if(pending?.updatedAt===plan.updatedAt||controlLoaded&&tvControl.updatedAt===plan.updatedAt&&!draftPreview)return;
+      if(controlLoaded&&!draftPreview&&!held&&!paused&&plan.interruptPolicy==='after-current'){pending=plan;return;}
+      activate(plan);
     }
-    function acceptResults(snapshot){const next=snapshot.docs.map(d=>({eventId:d.id,...d.data()}));results=next;const wasReady=resultsReady;resultsReady=true;if(!wasReady)startSelectedControlSequence();if(!presenting)render();}
-    document.getElementById('bg-video').addEventListener('ended',advanceVideoPlaylist);document.getElementById('bg-youtube').addEventListener('load',event=>{if(!controlPlaylistActive())return;event.currentTarget.contentWindow?.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'https://www.youtube.com');event.currentTarget.contentWindow?.postMessage(JSON.stringify({event:'command',func:'addEventListener',args:['onStateChange']}),'https://www.youtube.com');});window.addEventListener('message',event=>{if(!/https:\/\/(www\.)?youtube\.com$/.test(event.origin))return;try{const data=typeof event.data==='string'?JSON.parse(event.data):event.data;if(data?.event==='onStateChange'&&Number(data.info)===0)advanceVideoPlaylist();}catch(_){}});setInterval(()=>document.getElementById('clock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),1000);function rotateMedia(){setTimeout(()=>{dashboardTick++;if(!controlPlaylistActive())slideIndex++;if(!presenting)render();rotateMedia();},cfg().timing.slideSeconds*1000);}rotateMedia();
+    function transport(action){
+      if(action==='dashboard'){paused=false;if(pending){tvControl=pending;layout=loadLayout(pending.layout,tvConfig,pending);}pending=null;dashboard();return;}
+      if(action==='next'){
+        if(paused)return;
+        if(presenting){if(resultQueue.length){clearTimeout(tickTimer);nextResultItem();}}
+        else advanceMedia();
+        return;
+      }
+      if(paused===(action==='pause'))return;
+      paused=action==='pause';
+      if(paused){left=Math.max(0,deadline-performance.now());clearTimeout(tickTimer);}
+      else if(onEnd)schedule(left,onEnd);
+      document.querySelectorAll('video').forEach(v=>{if(paused)v.pause();else if(v.getAttribute('src'))v.play().catch(()=>{});});
+      document.querySelectorAll('iframe[src*="youtube.com"]').forEach(f=>f.contentWindow?.postMessage(JSON.stringify({event:'command',func:paused?'pauseVideo':'playVideo',args:[]}),'https://www.youtube.com'));
+      canvas.getAnimations({subtree:true}).forEach(a=>paused?a.pause():a.play());reportDisplay();
+    }
+    function acceptResults(snapshot){const next=snapshot.docs.map(d=>({eventId:d.id,...d.data()}));results=next;resultsReady=true;startSelectedControlSequence();if(!presenting)render();}
+    document.getElementById('bg-video').addEventListener('ended',mediaEnded);document.getElementById('bg-youtube').addEventListener('load',event=>{if(!mediaItems().length)return;event.currentTarget.contentWindow?.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'https://www.youtube.com');event.currentTarget.contentWindow?.postMessage(JSON.stringify({event:'command',func:'addEventListener',args:['onStateChange']}),'https://www.youtube.com');});window.addEventListener('message',event=>{if(!/https:\/\/(www\.)?youtube\.com$/.test(event.origin))return;try{const data=typeof event.data==='string'?JSON.parse(event.data):event.data;if(data?.event==='onStateChange'&&Number(data.info)===0&&event.source===document.getElementById('bg-youtube').contentWindow)mediaEnded();}catch(_){}});setInterval(()=>{
+      const clock=canvas.querySelector('[data-key="clock"]');
+      if(clock&&!paused)clock.textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    },1000);
 
     // Public reads are allowed by Firestore rules, so TV config must not wait for anonymous auth.
     // This keeps tv.html updated even when anonymous sign-in is disabled or delayed.
     if(draftPreview){
       document.querySelector('.fullscreen-control-zone').hidden=true;
       window.addEventListener('message',event=>{
-        if(event.source!==parent||event.origin!==location.origin||event.data?.type!=='tv-draft')return;
-        tvConfig=event.data.config;applyControl(event.data.control);
+        if(event.source!==parent||event.origin!==location.origin||!['tv-draft','tv-studio'].includes(event.data?.type))return;
+        tvConfig=event.data.config;
+        if(event.data.type==='tv-studio'){
+          studioView=event.data;tvControl={...event.data.control,mode:'dashboard'};
+          layout=loadLayout(event.data.layout);render();
+        }else applyControl(event.data.control);
       });
       if(parent!==window)parent.postMessage('tv-preview-ready',location.origin);
     }else{
-      onSnapshot(doc(db, 'settings', 'tv_config'),snap=>{tvConfig=snap.data()||{};render()});
+      onSnapshot(doc(db, 'settings', 'tv_config'),snap=>{if(!tvControl.broadcastConfig){tvConfig=snap.data()||{};if(!tvControl.layout)layout=loadLayout(null,tvConfig,tvControl);render();}});
       onSnapshot(doc(db, 'settings', 'tv_control'),snap=>applyControl(snap.data()||{}));
+      let lastCommand='';
+      onSnapshot(doc(db,'settings','tv_transport'),snap=>{
+        const cmd=snap.data();if(!cmd||cmd.id===lastCommand||Date.now()-cmd.sent>15000)return;
+        if(cmd.plan!==tvControl.updatedAt)return;
+        lastCommand=cmd.id;transport(cmd.action);
+      });
       auth.authStateReady().then(async()=>{
         if(!auth.currentUser)await signInAnonymously(auth);
         signalEnabled=true;reportDisplay();setInterval(reportDisplay,30000);

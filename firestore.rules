@@ -158,7 +158,10 @@ service cloud.firestore {
     match /tvStatus/display {
       allow read: if isAdmin();
       allow create, update: if request.auth != null
-        && request.resource.data.keys().hasOnly(['seenAt','mode','remaining','next'])
+        && request.resource.data.keys().hasOnly(['seenAt','mode','remaining','next','plan','paused','canNext'])
+        && (!('plan' in request.resource.data) || request.resource.data.plan is number)
+        && (!('paused' in request.resource.data) || request.resource.data.paused is bool)
+        && (!('canNext' in request.resource.data) || request.resource.data.canNext is bool)
         && request.resource.data.seenAt == request.time
         && request.resource.data.mode in ['Dashboard','dashboard','Results','video-only','media']
         && request.resource.data.remaining is int && request.resource.data.remaining >= 0
