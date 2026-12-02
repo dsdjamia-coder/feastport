@@ -1004,6 +1004,7 @@ window.switchTab = (tab) => {
 
     const titles = { 'dashboard': 'Dashboard', 'registrations': 'Registrations', 'students': 'Participants', 'events': 'Events Management', 'schedule': 'Time Schedule', 'config': 'Team Setup', 'id-studio': 'ID Cards Studio', 'master-setup': 'Master Setup', 'access': 'Access Management', 'scoring': 'Scoring Settings', 'judge': 'Judgement Desk', 'public-content': 'Public Page Control & Contents', 'poster-certificate':'Poster & Certificate', 'tv-display': 'TV Display Settings', 'danger': 'Data Reset', 'downloads': 'Downloads', 'guide': 'User Guide' };
     document.getElementById('page-title').innerText = titles[tab] || 'Admin Panel';const masterActive=tab==='master-setup';document.getElementById('master-header-actions')?.classList.toggle('hidden',!masterActive);document.getElementById('master-header-actions')?.classList.toggle('flex',masterActive);if(!masterActive){document.getElementById('page-context')?.classList.add('hidden');document.getElementById('page-status')?.classList.add('hidden');}
+    if(tab === 'poster-certificate') import('./poster-certificate-admin.js').then(m=>m.initPosterCertificateAdmin()).catch(error=>window.showToast(error.message,'error'));
     if(tab === 'id-studio') { window.initStudioView?.(); } if(tab === 'downloads') { const activeSubtab = document.querySelector('[data-download-tab].border-indigo-600')?.dataset?.downloadTab || document.querySelector('[data-download-tab].bg-indigo-600')?.dataset?.downloadTab || 'student-summary'; window.switchDownloadSubtab?.(activeSubtab); } if(tab === 'students') { window.populateParticipantTypes?.(); window.switchStudentsSubtab?.(activeStudentsSubtab); window.renderDropdowns?.(); renderStudentTable(); } if(tab === 'events'){window.renderEventEligibilityCheckboxGroups?.(); window.switchEventsSubtab?.(activeEventsSubtab); renderEventTable();window.renderEventImportHistory?.();} if(tab === 'schedule') { window.switchScheduleSubtab?.(activeScheduleSubtab); window.renderSchedule(); } if(tab === 'schedule-review') window.renderScheduleReview?.(); if(tab === 'registrations') renderRegList(); if(tab === 'config') { window.switchTeamConfigSubtab?.(activeTeamConfigSubtab); window.renderSetupLists?.(); window.renderChestGrid?.(); } if(tab === 'access') { window.switchAccessSubtab?.(activeAccessSubtab); window.renderAccessManagement?.(); } if(tab === 'scoring') window.renderScoringRules?.(); if(tab === 'judge') window.renderJudgePanel?.(); if(tab === 'master-setup') window.renderMasterSetup?.(); if(tab === 'public-content' || tab === 'tv-display') window.renderPublicContentForm?.();
     resetAdminContentScroll();
 };
@@ -2439,7 +2440,7 @@ const RESET_SCOPES = Object.freeze({
     notifications: { label: 'Notifications', icon: 'bell-off', description: 'All team and public notification messages.', collections: ['notifications'] },
     nonAdminAccess: { label: 'All Non-Admin Access', icon: 'user-x', description: 'Team leader, judge and publisher profiles/mappings; Admin identities are protected.', collections: ['teamLeaders', 'judges', 'judgeAssignments', 'judgeScores', 'publicJudgingStatuses'], clearNonAdminAccess: true },
     settings: { label: 'All Configuration', icon: 'settings-2', description: 'Master, team, scoring, schedule, branding, public page and TV settings.', collections: ['settings'] },
-    posterCertificates: { label: 'Poster & Certificate Models', icon: 'badge-check', description: 'Published poster, certificate and ID-card layouts.', collections: ['posterCertificateModels'] },
+    posterCertificates: { label: 'Poster & Certificate Models', icon: 'badge-check', description: 'Draft and published poster, certificate and ID-card layouts.', collections: ['posterCertificateModels', 'posterCertificateDrafts'] },
     auditLogs: { label: 'Audit Logs', icon: 'scroll-text', description: 'Administrative and publishing history. This cannot be restored.', collections: ['auditLogs'], archive: false },
     deletedBackups: { label: 'Deleted Backups', icon: 'archive-x', description: 'All deletion archives. This permanently removes restore data.', collections: ['deletedBackups'], archive: false }
 });
@@ -2447,7 +2448,7 @@ const RESET_SCOPES = Object.freeze({
 const FACTORY_RESET_COLLECTIONS = Object.freeze([
     'students', 'participants', 'registrationRequests', 'registrationApplications', 'registrationVerificationAttempts', 'studentRegistrationSessions', 'teamRegistrationPolicies', 'events', 'eventImportSessions', 'registrations', 'results', 'resultRevisions', 'teamScoreLedgers', 'notifications',
     'scheduleBreaks', 'scheduleVersions', 'judgeAssignments', 'judgeScores', 'publicJudgingStatuses', 'judges',
-    'teamLeaders', 'settings', 'posterCertificateModels', 'posterCertificateSources', 'auditLogs', 'deletedBackups'
+    'teamLeaders', 'settings', 'posterCertificateModels', 'posterCertificateDrafts', 'posterCertificateSources', 'auditLogs', 'deletedBackups'
 ]);
 const ADMIN_ROLES = Object.freeze(['admin', 'superAdmin']);
 const resetProgressState = { total: 0, completed: 0 };

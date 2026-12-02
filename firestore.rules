@@ -489,6 +489,10 @@ service cloud.firestore {
         && request.resource.data.mode in ['static', 'manual', 'profile'];
     }
 
+    match /posterCertificateDrafts/{modelId} {
+      allow read, write: if isAdmin();
+    }
+
     match /posterCertificateModels/{modelId} {
       allow read: if isAdmin()
         || (resource.data.status == 'published'
@@ -502,9 +506,10 @@ service cloud.firestore {
         || (hasAccessRole('publisher')
           && resource.data.status == 'published'
           && resource.data.downloadAccess.publisher == true);
-      allow create, update, delete: if isAdmin()
+      allow delete: if isAdmin();
+      allow create, update: if isAdmin()
         && request.resource.data.key == modelId
-        && request.resource.data.background.matches('assets/templates/[a-z0-9-]+\\.png')
+        && request.resource.data.background is string
         && request.resource.data.layers is list;
     }
 

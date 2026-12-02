@@ -1,0 +1,31 @@
+.pc-studio{color:#172638;font-size:.84rem}
+.pc-studio .pc-bar,.pc-studio details,.pc-work{background:white;border:1px solid #dce3e9;border-radius:12px;margin-bottom:.8rem}
+.pc-bar,.pc-tools,.pc-grid{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem}
+.pc-bar,.pc-studio details{padding:.8rem}
+.pc-studio button,.pc-studio select,.pc-studio input:not([type=checkbox]),.pc-studio textarea{background:white;border:1px solid #cbd5df;border-radius:6px;padding:.35rem .55rem;font:inherit;max-width:100%;min-width:0}
+.pc-studio button:disabled{opacity:.4;cursor:default}
+.pc-studio button.pc-primary{background:#184b52;color:white}
+.pc-studio input[type=color]{width:4rem;height:2rem}
+.pc-studio summary,.pc-studio h3{font-weight:700;cursor:pointer}
+.pc-work{display:grid;grid-template-columns:minmax(148px,.8fr) minmax(0,3fr) minmax(172px,.95fr);overflow:hidden}
+.pc-work aside,.pc-stage{padding:.75rem;min-width:0}
+.pc-stage{background:#e7edef}
+.pc-stage .pc-tools{margin-bottom:.75rem}
+#pc-board{position:relative;margin:auto;width:min(100%,var(--pc-max,100%));box-shadow:0 3px 12px #17263820;background:#fff}
+#pc-art,#pc-handles{position:absolute;inset:0;overflow:hidden}
+.pc-object{position:absolute;touch-action:none;cursor:move}
+.pc-object.selected{outline:2px solid #0284c7;outline-offset:-2px}
+.pc-object i{position:absolute;right:0;bottom:0;background:white;border:2px solid #0284c7;width:14px;height:14px;cursor:nwse-resize}
+.pc-object i[data-mode=rotate]{right:auto;left:50%;top:0;bottom:auto;border-radius:50%;cursor:grab}
+#pc-layers{margin:.6rem 0;max-height:45vh;overflow:auto}
+.pc-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center}
+.pc-row.active{background:#dfeff2}
+.pc-row button{border:0;background:transparent;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-grid,#pc-properties{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));align-items:end;gap:.65rem;margin-top:.7rem}
+#pc-properties{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pc-studio label{display:grid;gap:.2rem;font-size:.78rem}
+.pc-studio label:has(input[type=checkbox]){display:flex;align-items:center;gap:.4rem}
+#pc-properties .wide{grid-column:1/-1}
+#pc-status{margin-left:auto;font-weight:600}
+@media(max-width:1000px){.pc-work{grid-template-columns:minmax(0,2fr) minmax(160px,1fr)}.pc-stage{grid-column:1/-1;grid-row:1}}
+@media(max-width:550px){.pc-work{display:flex;flex-direction:column}.pc-stage{order:-1}}

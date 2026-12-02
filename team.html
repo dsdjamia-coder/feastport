@@ -568,13 +568,13 @@
         import { db, auth } from './firebase-config.js';
         import { eventContributesToTeamScore, normalizeFestSetup, scheduleEnabled } from './fest-config.js';
         import { normalizeBranding, brandingName, cacheBranding, clearBrandingCache, applyBase64Image } from './branding-config.js';
-        import { normalizePosterCertificateModel as normalizeTemplate, renderPosterCertificate as renderTemplate, templateAvailableOn } from './poster-certificate-engine.js';
+        import { awardPlaces, awardData, eligibleDocument, exportDocument } from './poster-certificate-engine.js';
         import { normalizeRegistrationConfig, normalizeTeamRegistrationPolicy, capacityState, participationUsage, participationLimitDecision } from './registration-utils.js';
         import { collection, onSnapshot, doc, setDoc, addDoc, deleteDoc, updateDoc, getDocs, query, where, getDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
         import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 
         const teamEscape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-        let students = [], events = [], registrations = [], categories = [], teams = [], teamDisplayNames = {}, categoryDisplayNames = {}, notifications = [], results = [], templates = [], scheduleBreaks = [], registrationApplications = [], registrationRequests = [];
+        let certificateParticipants = [], students = [], events = [], registrations = [], categories = [], teams = [], teamDisplayNames = {}, categoryDisplayNames = {}, notifications = [], results = [], templates = [], scheduleBreaks = [], registrationApplications = [], registrationRequests = [];
         const teamLabel=value=>String(teamDisplayNames?.[value]||value||'');
         const categoryLabel=value=>value==='General'?'General':String(categoryDisplayNames?.[value]||value||'');
         const studentGender = (student) => student?.gender || 'Boys';
@@ -1128,8 +1128,9 @@ ${mentions}` : ''}`;
                 if(!eventContributesToTeamScore(resultEvent||r,festSetup)) return;
                 if(resultEvent && !leaderCanViewEvent(resultEvent)) return;
                 ['first', 'second', 'third'].forEach(place => {
-                    const winners = r.winners[place];
-                    const pts = r.points[place];
+                    const award = awardPlaces(r).find(p=>p.position===['first','second','third'].indexOf(place)+1);
+                    const winners = award?.winners;
+                    const pts = award?.earnedValue??award?.value;
                     if(!winners || !pts) return;
                     const arr = Array.isArray(winners) ? winners : [winners];
                     arr.forEach(w => {
@@ -1718,12 +1719,32 @@ ${mentions}` : ''}`;
             }
         };
 
-        const teamWinnerEntries = () => results.filter(result=>!result.status||result.status==='published').flatMap(result=>{
-            const event=events.find(item=>item.id===result.eventId)||result,places=Array.isArray(result.places)&&result.places.length?result.places:[{winners:Array.isArray(result.winners?.first)?result.winners.first:[result.winners?.first].filter(Boolean),label:'First',value:result.points?.first},{winners:Array.isArray(result.winners?.second)?result.winners.second:[result.winners?.second].filter(Boolean),label:'Second',value:result.points?.second},{winners:Array.isArray(result.winners?.third)?result.winners.third:[result.winners?.third].filter(Boolean),label:'Third',value:result.points?.third}];
-            return places.flatMap((place,index)=>(place.winners||[]).map(winnerId=>{const participant=students.find(item=>item.id===winnerId),registration=registrations.find(item=>item.id===winnerId),team=participant?.team||registration?.team||'';return team===currentTeam?{result,event,place,position:index+1,winnerId,participant,registration}:null;})).filter(Boolean);
-        });
-        window.renderTeamCertificates=()=>{const box=document.getElementById('team-template-documents');if(!box)return;const rows=teamWinnerEntries().flatMap(entry=>templates.filter(raw=>{const t=normalizeTemplate(raw),a=t.appliesTo;return templateAvailableOn(t,'teamLeader')&&(!a.positions.length||a.positions.includes(entry.position))&&(!a.eventIds.length||a.eventIds.includes(entry.result.eventId))&&(!a.categories.length||a.categories.includes(entry.event.category));}).map(template=>({entry,template})));box.innerHTML=rows.length?rows.map(({entry,template})=>`<article class="rounded-xl border bg-slate-50 p-4"><p class="text-[10px] font-black uppercase text-indigo-600">${template.type} • ${entry.place.label||`Place ${entry.position}`}</p><h4 class="mt-1 font-black text-slate-900">${entry.participant?.name||entry.registration?.team||entry.winnerId}</h4><p class="text-xs font-bold text-slate-500">${entry.event.name||entry.result.eventName}</p><button onclick="downloadTeamTemplate('${template.id}','${entry.result.eventId}','${entry.winnerId}',${entry.position})" class="mt-3 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-black text-white">Download</button></article>`).join(''):'<p class="col-span-full py-10 text-center text-sm font-bold text-slate-400">No eligible published certificates or posters.</p>';};
-        window.downloadTeamTemplate=async(templateId,eventId,winnerId,position)=>{const template=templates.find(item=>item.id===templateId),entry=teamWinnerEntries().find(item=>item.result.eventId===eventId&&item.winnerId===winnerId&&item.position===position);if(!template||!entry)return showToast('Document unavailable','error');const host=document.getElementById('team-template-generator');renderTemplate(host,template,{festName:brandingName(homeConfig),participantName:entry.participant?.name||entry.registration?.team||winnerId,chestNo:entry.participant?.chestNo||'',teamName:currentTeam,eventName:entry.event.name||entry.result.eventName,category:entry.event.category||'',gender:eventGender(entry.event),position:String(entry.place.label||`Place ${position}`).toUpperCase(),points:String(entry.place.earnedValue??entry.place.value??'')});await html2pdf().from(host).set({filename:`${entry.participant?.name||currentTeam}-${template.name}.pdf`,html2canvas:{scale:2},jsPDF:{orientation:template.page==='a4-portrait'?'portrait':'landscape',unit:'px',format:'a4'}}).save();};
+        window.renderTeamCertificates=()=>{
+            const box=document.getElementById('team-template-documents');
+            box.replaceChildren();
+            for(const result of results){
+                const event=events.find(e=>e.id===result.eventId)||result;
+                if(!leaderCanViewEvent(event))continue;
+                for(const place of awardPlaces(result))for(const winner of place.winners||[]){
+                    const person=students.find(s=>s.id===winner)||certificateParticipants.find(p=>p.id===winner)||result.winnerDetails?.[winner];
+                    const registration=registrations.find(r=>r.id===winner);
+                    const team=person?.team||registration?.team||(event.type==='Group'?winner:'');
+                    if(team!==currentTeam||person&&!leaderCanManageStudent(person))continue;
+                    for(const template of templates){
+                        if(!eligibleDocument(template,'teamLeader',result,event,place.position,person))continue;
+                        const data=awardData(result,event,place,winner,person,teamLabel(team),{festName:brandingName(homeConfig),festivalLogo:homeConfig.logoUrl||''});
+                        const card=document.createElement('article');card.className='rounded-xl border bg-white p-4';
+                        const title=document.createElement('strong');title.textContent=data.participantName;
+                        const caption=document.createElement('p');caption.textContent=[data.eventName,data.position].join(' · ');
+                        const button=document.createElement('button');button.className='mt-3 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white';
+                        button.textContent='Download '+template.name;
+                        button.onclick=()=>exportDocument(template,data).catch(error=>showToast(error.message,'error'));
+                        card.append(title,caption,button);box.append(card);
+                    }
+                }
+            }
+            if(!box.children.length)box.textContent='No eligible published certificates or posters.';
+        };
 
         const tryAccessTeamLogin = async (user) => {
             if(currentTeam || teamAuthRedirecting) return;
@@ -1743,6 +1764,10 @@ ${mentions}` : ''}`;
             }
             currentTeam = storedTeam;
             currentLeaderProfile = { uid: user.uid, ...profile };
+            onSnapshot(query(collection(db,'participants'),where('team','==',currentTeam)),snap=>{
+                certificateParticipants=snap.docs.map(d=>({id:d.id,...d.data()}));
+                window.renderTeamCertificates();
+            });
             subscribeAdvancedRegistration();
             document.getElementById('header-team-name').innerText = `${teamLabel(storedTeam)} • ${leaderGenderScope()}`;
             document.getElementById('print-team-name').innerText = teamLabel(storedTeam);
@@ -1750,6 +1775,7 @@ ${mentions}` : ''}`;
             document.getElementById('main-header').classList.add('visible');
             const layout = document.getElementById('app-layout');
             layout.classList.remove('opacity-0', 'pointer-events-none');
+            window.renderTeamCertificates();
             window.renderDashboard();
             window.renderTeamEvents();
             window.renderStudentRegs();
@@ -1795,6 +1821,7 @@ ${mentions}` : ''}`;
                         ['team-schedule-date', 'team-schedule-category'].forEach(id => { const el = document.getElementById(id); if(el) delete el.dataset.ready; });
                         window.renderTeamEvents();
                         window.renderTeamSchedule();
+                        window.renderTeamCertificates();
                         window.renderDashboard();
                     }
                 });
@@ -1804,6 +1831,7 @@ ${mentions}` : ''}`;
                         window.renderTeamEvents();
                         window.renderStudentRegs();
                         window.renderTeamSchedule();
+                        window.renderTeamCertificates();
                         window.renderDashboard();
                     }
                 });
@@ -1815,7 +1843,7 @@ ${mentions}` : ''}`;
 
                 onSnapshot(query(collection(db, "results"), where("status", "==", "published")), (snap) => {
                     results = snap.docs.map(d => ({ eventId: d.id, ...d.data() }));
-                    if(currentTeam) window.renderDashboard();
+                    if(currentTeam) { window.renderTeamCertificates(); window.renderDashboard(); }
                 });
 
                 lucide.createIcons();

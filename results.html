@@ -460,12 +460,11 @@
         import { signInAnonymously } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
         import { eventContributesToTeamScore, normalizeFestSetup, readableTextColor, teamColor } from './fest-config.js';
         import { normalizeBranding, brandingName, cacheBranding, clearBrandingCache, applyBase64Image } from './branding-config.js';
-        import { normalizePosterCertificateModel as normalizeTemplate, renderPosterCertificate as renderTemplate, modelDimensions as templateDimensions, templateAvailableOn } from './poster-certificate-engine.js';
+        import { awardPlaces, awardData, eligibleDocument, exportDocument } from './poster-certificate-engine.js';
 
         let students = [], participants = [], registrations = [], events = [], results = [], templates = [], teams = [], categories = [], teamDisplayNames = {}, categoryDisplayNames = {}, teamColors = {}, teamIdCardHeaders = {}, scoringRules = {};
         const teamLabel=value=>String(teamDisplayNames?.[value]||value||'');
         const categoryLabel=value=>value==='General'?'General':String(categoryDisplayNames?.[value]||value||'');
-        const eligibleTemplates=(result,event,position)=>templates.filter(raw=>{const t=normalizeTemplate(raw),a=t.appliesTo;return templateAvailableOn(t,'publicResults')&&(!a.positions.length||a.positions.includes(position))&&(!a.eventIds.length||a.eventIds.includes(result.eventId))&&(!a.categories.length||a.categories.includes(event?.category||result.category));});
         const studentGender = (student) => student?.gender || 'Boys';
         const eventGender = (event) => event?.gender || 'Both';
         // Look-up Maps for O(1) Access - Performance Optimization
@@ -829,6 +828,7 @@
             const tabs = resultsView().tabs || {};
             if(tabs.result === false) { container.innerHTML = `<div class="col-span-full text-center py-12 text-amber-700 bg-amber-50 border border-amber-200 rounded-2xl text-sm font-black">Results tab is disabled by Admin Public View settings.</div>`; return; }
             if(resultFeedError) { container.innerHTML = `<div class="col-span-full text-center py-12 text-red-700 bg-red-50 border border-red-200 rounded-2xl text-sm font-black">Published results could not be loaded. Please refresh or contact the admin.</div>`; return; }
+            const expandedDocuments = new Set(Array.from(container.querySelectorAll('details[open]'), item => item.dataset.eventId));
             const cat = window.currentCat;
             const gender = window.currentGender;
             const search = (document.getElementById('global-search-input')?.value || '').toLowerCase();
@@ -942,6 +942,24 @@
                         <div class="min-w-0"><h4 class="truncate font-black text-base leading-tight text-slate-900">${safe(name)}</h4><span class="mt-1 inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-blue-700">${safe(c || 'General')} • ${safe(resultGenderText)}</span></div>
                     </div>
                     <div class="space-y-1.5 relative z-10">${positionHtml}</div>`
+                const documents=document.createElement('details');
+                documents.dataset.eventId = r.eventId;
+                documents.open = expandedDocuments.has(r.eventId);
+                const summary=document.createElement('summary');summary.textContent='Certificates & posters';documents.append(summary);
+                for(const place of awardPlaces(r))for(const winner of place.winners||[]){
+                    const person=window.studentForResultWinner?.(winner)||r.winnerDetails?.[winner];
+                    for(const template of templates){
+                        if(!eligibleDocument(template,'publicResults',r,e,place.position,person))continue;
+                        const info=winnerInfo(winner),team=teamLabel(person?.team||registrations.find(reg=>reg.id===winner)?.team||(r.type==='Group'?winner:''));
+                        const data=awardData(r,e,place,winner,{...person,...info},team,{festName:brandingName(homeConfig),festivalLogo:homeConfig.logoUrl||''});
+                        if(!resultPhotoAllowed(person))data.participantPhoto='';
+                        const button=document.createElement('button');button.className='block rounded-lg border px-3 py-2 mt-2 text-sm';
+                        button.textContent=template.name+' · '+data.participantName;
+                        button.onclick=()=>exportDocument(template,data).catch(error=>showToast(error.message));
+                        documents.append(button);
+                    }
+                }
+                if(documents.children.length>1)div.append(documents);
                 frag.appendChild(div);
             });
 
@@ -950,16 +968,15 @@
             lucide.createIcons();
         };
 
-        window.downloadResultTemplate = async (templateId,eventId,winnerId,position) => {
-            const raw=templates.find(item=>item.id===templateId),result=results.find(item=>item.eventId===eventId),event=eventMap[eventId];if(!raw||!result||result.status&&result.status!=='published')return showToast('Template is not available');
-            const template=normalizeTemplate(raw);if(!eligibleTemplates(result,event,Number(position)).some(item=>item.id===templateId))return showToast('Download is not allowed');
-            const participant=result.type==='Group'?null:window.studentForResultWinner?.(winnerId);if(template.appliesTo.participantTypes.length&&participant&&!template.appliesTo.participantTypes.includes(participant.participantType||'student'))return showToast('This document is not available for this participant type');const registration=result.type==='Group'?registrations.find(item=>item.id===winnerId):null,rawTeam=participant?.team||registration?.team||'',name=participant?.name||teamLabel(rawTeam)||winnerId;
-            const host=document.getElementById('poster-generator');host.style.width='1123px';host.style.height='794px';renderTemplate(host,template,{festName:brandingName(homeConfig),participantName:name,chestNo:participant?.chestNo||'',teamName:teamLabel(rawTeam),eventName:event?.name||result.eventName||'',category:event?.category||result.category||'',gender:eventGender(event),position:['','FIRST PLACE','SECOND PLACE','THIRD PLACE'][position]||`PLACE ${position}`,points:String((result.places?.[position-1]?.earnedValue??result.places?.[position-1]?.value??result.points?.[['','first','second','third'][position]])||''),certificateId:`${eventId}-${winnerId}-${position}`});
-            const canvas=await html2canvas(host,{scale:2,useCORS:true,backgroundColor:'#ffffff'}),namePart=String(name).replace(/[^a-z0-9]+/gi,'-');
-            if(template.outputFormat==='pdf'){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');const {jsPDF}=window.jspdf,d=templateDimensions(template),pdf=new jsPDF({orientation:d.w>d.h?'landscape':'portrait',unit:'px',format:[d.w,d.h]});pdf.addImage(canvas.toDataURL('image/jpeg',.95),'JPEG',0,0,d.w,d.h);pdf.save(`${namePart}-${template.name}.pdf`);}else{const a=document.createElement('a');a.href=canvas.toDataURL(template.outputFormat==='jpg'?'image/jpeg':'image/png',.95);a.download=`${namePart}-${template.name}.${template.outputFormat||'png'}`;a.click();}
-        };
+
 
         // --- UPDATED DOWNLOAD FUNCTION ---
+        window.showToast = (msg) => {
+            const t = document.createElement('div');
+            t.className = "fixed bottom-4 left-1/2 -translate-x-1/2 bg-slate-800 text-white px-4 py-2 rounded-full text-xs font-bold shadow-lg z-[100] animate-bounce";
+            t.innerText = msg; document.body.appendChild(t); setTimeout(()=>t.remove(), 3000);
+        };
+
         window.downloadPoster = async (eventId, btn) => {
             const r = results.find(res => res.eventId === eventId);
             const e = eventMap[eventId]; // FAST LOOKUP
@@ -970,11 +987,7 @@
             btn.classList.add('pointer-events-none', 'opacity-70');
             lucide.createIcons();
 
-            window.showToast = (msg) => {
-                const t = document.createElement('div');
-                t.className = "fixed bottom-4 left-1/2 -translate-x-1/2 bg-slate-800 text-white px-4 py-2 rounded-full text-xs font-bold shadow-lg z-[100] animate-bounce";
-                t.innerText = msg; document.body.appendChild(t); setTimeout(()=>t.remove(), 3000);
-            };
+
 
             showToast('Generating Poster...');
 
