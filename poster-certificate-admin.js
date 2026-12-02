@@ -1,6 +1,7 @@
+import {setupDesign} from './poster-certificate-setup.js';
 import {db,auth} from './firebase-config.js';
-import {collection,doc,getDocs,getDoc,query,where,onSnapshot,runTransaction} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
-import {POSTER_FIELDS,SAMPLE,newDesign,layerFor,normalizePosterCertificateModel as normalize,renderPosterCertificate,exportDocument,awardPlaces,awardData,verificationLink} from './poster-certificate-engine.js';
+import {collection,doc,onSnapshot,runTransaction} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import {POSTER_FIELDS,SAMPLE,newDesign,layerFor,normalizePosterCertificateModel as normalize,renderPosterCertificate,exportDocument,needsQR,verificationLink} from './poster-certificate-engine.js';
 import {validateImageFile,compressImageFile,assertPayloadSize} from './image-upload.js';
 
 const $=name=>document.getElementById('pc-'+name);
@@ -20,6 +21,7 @@ export function initPosterCertificateAdmin(cards){
   const checkpoint=()=>{history.push(copy(model));if(history.length>45)history.shift();future=[];};
   function change(fn){checkpoint();fn();dirty=true;draw();}
   function open(raw){
+    $('design-panel').dataset.empty='false';
     model=normalize(copy(raw));selected='';dirty=false;history=[];future=[];
     revision=version(saved.get(model.key)||published.get(model.key));draw();
   }
@@ -28,6 +30,7 @@ export function initPosterCertificateAdmin(cards){
     const designs=new Map([...published,...saved,[model.key,model]]);
     $('library').replaceChildren(...[...designs.values()].map(m=>new Option(m.name,m.key)));
     $('library').value=model.key;
+    if($('design-panel').dataset.empty==='true')$('library').replaceChildren(new Option('Select design',''));
   }
   function artwork(){
     $('board').style.aspectRatio=model.width+'/'+model.height;
@@ -57,15 +60,43 @@ export function initPosterCertificateAdmin(cards){
     b.firstChild.setAttribute('viewBox','0 0 24 24');
     return b;
   }
-  const icons={text:'type',image:'image-plus',shape:'square',undo:'undo-2',redo:'redo-2',fit:'minimize-2',zoom:'maximize-2',forward:'arrow-up-to-line',back:'arrow-down-to-line',clone:'copy',remove:'trash-2','align-x':'align-horizontal-justify-center','align-y':'align-vertical-justify-center'};
+  const icons={text:'type',image:'image-plus',shape:'square',undo:'undo-2',redo:'redo-2',forward:'arrow-up-to-line',back:'arrow-down-to-line',clone:'copy',remove:'trash-2','align-x':'align-horizontal-justify-center','align-y':'align-vertical-justify-center'};
   for(const [id,key] of Object.entries(icons))icon($(id),key);
   for(const [id,key] of Object.entries({new:'file-plus-2',copy:'copy',save:'save',publish:'upload',download:'download'})){
     const b=$(id),label=b.textContent;
     icon(b,key,label);b.classList.add('pc-labelled');b.append(document.createTextNode(label));
   }
-  let zoom=1;
-  function setZoom(value){zoom=value;$('board').style.width='min('+zoom*100+'%,calc(var(--pc-max) * '+zoom+'))';}
-  $('fit').onclick=()=>setZoom(1);$('zoom').onclick=()=>setZoom(Math.min(3,zoom+.25));
+  let zoom=1,pan=null,space=false;
+  const viewport=$('board').closest('.pc-viewport'),board=$('board');
+  function setZoom(value,x,y){
+    const before=board.getBoundingClientRect(),view=viewport.getBoundingClientRect();
+    x??=view.left+view.width/2;y??=view.top+view.height/2;
+    const fx=(x-before.left)/before.width,fy=(y-before.top)/before.height;
+    zoom=Math.max(.25,Math.min(4,value));
+    board.style.width='min('+zoom*100+'%,calc(var(--pc-max) * '+zoom+'))';
+    $('scale').textContent=Math.round(zoom*100)+'%';$('minus').disabled=zoom<=.25;$('zoom').disabled=zoom>=4;
+    const after=board.getBoundingClientRect();
+    if(before.width){viewport.scrollLeft+=after.left+fx*after.width-x;viewport.scrollTop+=after.top+fy*after.height-y;}
+  }
+  $('fit').onclick=()=>{setZoom(1);viewport.scrollTo(0,0);};
+  $('zoom').onclick=()=>setZoom(zoom*1.25);$('minus').onclick=()=>setZoom(zoom/1.25);
+  viewport.addEventListener('wheel',e=>{
+    e.preventDefault();setZoom(zoom*Math.exp(-Math.sign(e.deltaY)*.12),e.clientX,e.clientY);
+  },{passive:false});
+  const endPan=()=>{space=false;pan=null;viewport.classList.remove('pc-pan');};
+  document.addEventListener('keydown',e=>{
+    if(e.code==='Space'&&viewport.matches(':hover')&&root.classList.contains('active')&&!e.target.closest('input,textarea,select,dialog,button')){
+      e.preventDefault();space=true;viewport.classList.add('pc-pan');
+    }
+  });
+  document.addEventListener('keyup',e=>{if(e.code==='Space')endPan();});window.addEventListener('blur',endPan);
+  viewport.addEventListener('pointerdown',e=>{
+    if(!space&&e.button!==1)return;
+    e.preventDefault();e.stopPropagation();pan={x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};
+    viewport.setPointerCapture(e.pointerId);
+  },true);
+  viewport.addEventListener('pointermove',e=>{if(pan)viewport.scrollTo(pan.left+pan.x-e.clientX,pan.top+pan.y-e.clientY);});
+  viewport.addEventListener('lostpointercapture',()=>pan=null);
   function rowAction(key,title,action){return icon(button('',title,action),key,title);}
   function list(){
     $('layers').replaceChildren(...ordered().reverse().map(l=>{
@@ -227,7 +258,7 @@ export function initPosterCertificateAdmin(cards){
   function restore(from,to){if(from.length){to.push(copy(model));model=from.pop();dirty=true;draw();}}
   $('undo').onclick=()=>restore(history,future);$('redo').onclick=()=>restore(future,history);
   document.addEventListener('keydown',e=>{
-    if(!root.classList.contains('active')||$('design-panel').hidden||$('picker').open||e.target.closest('input,textarea,select,[contenteditable=true]'))return;
+    if(!root.classList.contains('active')||$('design-panel').hidden||$('picker').open||$('setup').open||e.target.closest('input,textarea,select,[contenteditable=true]'))return;
     const l=layer(),key=e.key;
     if((e.metaKey||e.ctrlKey)&&key.toLowerCase()==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click();return;}
     if(!l||l.locked)return;
@@ -236,7 +267,10 @@ export function initPosterCertificateAdmin(cards){
     if(offset){e.preventDefault();change(()=>{l.x+=offset[0]*(e.shiftKey?10:1);l.y+=offset[1]*(e.shiftKey?10:1);});}
   });
   $('preview').onchange=artwork;
-  $('new').onclick=()=>{if(canLeave())open(newDesign($('preset').value));};
+  $('new').onclick=setupDesign($,()=>[...new Map([...published,...saved]).values()],design=>{
+    if(!canLeave())return false;
+    open(design);dirty=true;setZoom(1);draw();return true;
+  },cards);
   $('copy').onclick=()=>{const duplicate=copy(model);duplicate.key=crypto.randomUUID();duplicate.name+=' (copy)';open(duplicate);dirty=true;draw();};
   $('library').onchange=e=>{const m=saved.get(e.target.value)||published.get(e.target.value);if(m&&canLeave())open(m);else library();};
   for(const id of ['name','type','paper','width','height','format','team','public','places','categories','events'])$(id).onchange=e=>change(()=>{
@@ -255,40 +289,22 @@ export function initPosterCertificateAdmin(cards){
   for(const [k,label] of Object.entries(POSTER_FIELDS).filter(([k])=>!imageFields.includes(k))){
     previewInputs.set(k,field($('data'),label,data[k],v=>{data[k]=v;artwork();}));
   }
-  let awards=[],recipientRequest=0;
-  $('fetch-awards').onclick=async()=>{
-    const btn=$('fetch-awards');btn.disabled=true;
-    try{
-      const snap=await getDocs(query(collection(db,'results'),where('status','==','published')));
-      awards=snap.docs.flatMap(d=>{
-        const result={...d.data(),eventId:d.id};
-        return awardPlaces(result).flatMap(place=>(place.winners||[]).map(winner=>({result,place,winner})));
-      });
-      $('award').replaceChildren(new Option('Sample / manual entry',''),...awards.map(({result,place,winner},i)=>
-        new Option([result.eventName||result.eventId,place.label,result.winnerDetails?.[winner]?.name||winner].join(' · '),i)));
-      $('single-status').textContent=awards.length?'Choose a published award':'No published awards yet';
-    }catch(e){$('single-status').textContent=e.message;}finally{btn.disabled=false;}
-  };
-  $('award').onchange=async()=>{
-    const request=++recipientRequest,choice=$('award').value;
-    try{
-      let values=SAMPLE;
-      if(choice!==''){
-        const {result,place,winner}=awards[Number(choice)];
-        const [event,person,brand]=await Promise.all([getDoc(doc(db,'events',result.eventId)),
-          getDoc(doc(db,result.type==='Group'?'registrations':'students',winner)),getDoc(doc(db,'settings','home_config'))]);
-        const profile={...result.winnerDetails?.[winner],...person.data()},branding=brand.data()||{};
-        if(!profile.cardPassToken&&result.type!=='Group'){
-          let collectionName='students';
-          if(!person.exists()){const participant=await getDoc(doc(db,'participants',winner));if(participant.exists()){Object.assign(profile,participant.data());collectionName='participants';}}
-          if(!profile.cardPassToken){const index=await getDoc(doc(db,'cardPassIndex',encodeURIComponent(JSON.stringify([collectionName,winner]))));profile.cardPassToken=index.data()?.token||'';}
-        }
-        values=awardData(result,event.data(),place,winner,profile,profile.team||'',{festName:[branding.festName1,branding.festName2].filter(Boolean).join(' '),festivalLogo:branding.logoUrl||''});
-      }
-      if(request!==recipientRequest)return;
-      for(const key of Object.keys(data))delete data[key];Object.assign(data,values);
-      previewInputs.forEach((input,key)=>input.value=data[key]??'');$('single-status').textContent='';artwork();
-    }catch(e){$('single-status').textContent=e.message;}
+  let manualRows=[],manualSelection=0;
+  function recipients(rows){
+    manualRows=rows.filter(r=>r.kind==='card');
+    $('manual-person').replaceChildren(new Option('Select recipient',''),...manualRows.map((r,i)=>new Option(r.data.participantName+' · '+(r.data.chestNo||r.data.teamName||r.member.id),i)));
+    $('manual-person').onchange();
+  }
+  $('manual-person').onchange=async()=>{
+    const generation=++manualSelection,choice=$('manual-person').value,row=choice===''?null:manualRows[Number(choice)];
+    const values=row?{...row.data}:{...SAMPLE};
+    for(const key of Object.keys(data))delete data[key];Object.assign(data,values);
+    previewInputs.forEach((input,key)=>input.value=data[key]??'');
+    $('single-status').textContent='';artwork();
+    if(row&&needsQR(model))try{
+      await cards.preparePass(row.member);
+      if(generation===manualSelection){data.cardPassToken=row.member.cardPassToken;artwork();}
+    }catch(e){if(generation===manualSelection)$('single-status').textContent=e.message;}
   };
   let batch;
   for(const tab of ['design','export'])$(tab+'-tab').onclick=async()=>{
@@ -296,12 +312,15 @@ export function initPosterCertificateAdmin(cards){
     artwork();
     if(tab==='export')try{
       const module=await import('./poster-certificate-batch.js');
-      batch ||= module.initBatch($('batch'),cards);
-      batch.templates([...new Map([...published,...saved,[model.key,model]]).values()]);
+      batch ||= module.initBatch($('batch'),cards,recipients);
+      batch.templates([...new Map([...published,...saved,[model.key,model]]).values()],model);
+      await batch.load();
     }catch(e){$('batch').textContent=e.message;}
   };
   $('single-art').closest('details').ontoggle=artwork;
-  $('download').onclick=async()=>{try{await exportDocument(model,data);$('single-status').textContent='Downloaded';}catch(e){$('single-status').textContent=e.message;}};
+  $('download').onclick=async()=>{try{const choice=$('manual-person').value,row=choice===''?null:manualRows[Number(choice)],output={...data};
+    if(needsQR(model)&&row){await cards.preparePass(row.member);output.cardPassToken=row.member.cardPassToken;}
+    await exportDocument(model,output);$('single-status').textContent='Downloaded';}catch(e){$('single-status').textContent=e.message;}};
   async function save(action){
     if(busy)return;
     if(loaded<2){message('Design library unavailable. Check your connection and Firestore rules.');return;}

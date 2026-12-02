@@ -2,6 +2,8 @@ import { db } from './firebase-config.js';
 import { doc, runTransaction, updateDoc } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import qrcode from './vendor/qrcode-generator.mjs';
 
+import {validPassToken} from './card-pass-link.js';
+
 const codes = new Map();
 export function passArtwork(member) {
     const key = memberKey(member);
@@ -18,8 +20,9 @@ export async function issueCardPass(member, details) {
     const index = doc(db, 'cardPassIndex', encodeURIComponent(key));
     const token = await runTransaction(db, async transaction => {
         const existing = await transaction.get(index);
-        const token = member.cardPassToken || (existing.exists() ? existing.data().token : crypto.randomUUID());
-        if (!existing.exists()) transaction.set(index, { token });
+        const indexed = existing.data()?.token;
+        const token = validPassToken.test(member.cardPassToken) ? member.cardPassToken : validPassToken.test(indexed) ? indexed : crypto.randomUUID();
+        if (indexed !== token) transaction.set(index, { token }, { merge: true });
         transaction.set(doc(db, 'cardPasses', token), {
             ...details,
             memberId: member.id,

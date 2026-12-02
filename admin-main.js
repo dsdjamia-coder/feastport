@@ -6867,6 +6867,7 @@ function studioSheetSettings() {
 }
 
 const certificateCardTools = {
+    preparePass,
     presets: () => Object.entries(studioPresets).map(([key,item]) => [key,item.name]),
     branding: () => ({festName:brandingName(homeConfig),festivalLogo:homeConfig.logoUrl||'',organisation:homeConfig.organisation||homeConfig.institution||''}),
     teamLabel, teamLogo: team => teamLogos[team]||'',

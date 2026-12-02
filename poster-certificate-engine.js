@@ -57,16 +57,67 @@ export function newDesign(preset='Classic certificate'){
     Object.assign(l.style,{fontFamily:font,fontSize:size*model.width,color});
     model.layers.push(l);
   }
-  if(preset!=='Blank'){
-    add('shape','','',modern?0:.06,modern?0:.08,modern?.035:.88,modern?1:.008,0,accent);
-    add('text','festName','',.10,.12,.80,.08,.029,ink,'Arial');
-    add('text','staticText',poster?'FESTIVAL WINNER':modern?'Award of Excellence':'Certificate of Achievement',.07,.24,.86,.15,poster?.082:.058,ink);
-    add('text','participantName','',.07,.43,.86,.16,.071,ink);
-    add('text','position','',.15,.62,.70,.07,.029,accent,'Arial');
-    add('text','eventName','',.1,.71,.8,.10,.039,ink);
-    add('text','teamName','',.12,.86,.76,.055,.022,ink,'Arial');
+  const text=(source,value,x,y,w,h,size,color=ink,font='Arial')=>add('text',source,value,x,y,w,h,size,color,font);
+  const block=(x,y,w,h,color)=>add('shape','','',x,y,w,h,0,color);
+  const image=(source,x,y,w,h)=>add('image',source,'',x,y,w,h,0,ink);
+  if(preset==='Classic certificate'){
+    for(const inset of [.035,.05]){
+      block(inset,inset,1-2*inset,.003,accent);block(inset,1-inset,1-2*inset,.003,accent);
+      block(inset,inset,.002,1-2*inset,accent);block(1-inset,inset,.002,1-2*inset,accent);
+    }
+    text('festName','',.15,.13,.7,.07,.026);
+    text('staticText','Certificate of Achievement',.07,.25,.86,.15,.058,ink,'Georgia');
+    text('participantName','',.09,.45,.82,.12,.060,ink,'Georgia');
+    text('position','',.18,.61,.64,.07,.029,accent);
+    text('eventName','',.12,.70,.76,.09,.032);
+    block(.36,.86,.28,.002,accent);image('signature',.4,.79,.20,.07);
+  }else if(modern||preset==='Participation certificate'){
+    const participation=!modern;
+    model.paper=participation?'#e9f6f2':'#fff7ed';model.purpose=participation?'participation':'award';
+    const color=participation?'#116652':'#693752';
+    block(0,0,participation?1:.24,participation?.20:1,color);
+    const left=participation?.08:.28,width=participation?.84:.65;
+    text('festName','',left,.09,width,.07,.025,participation?'#ffffff':color);
+    text('staticText',participation?'Certificate of Participation':'Award of Excellence',left,.30,width,.13,.049,color,'Georgia');
+    text('participantName','',left,.49,width,.13,.055,color);
+    text(participation?'eventName':'position','',left,.66,width,.09,.032,color);
+    text(participation?'teamName':'eventName','',left,.80,width,.08,.028,color);
+    model.layers.filter(l=>l.type==='text').forEach(l=>l.style.textAlign='left');
+  }else if(poster||preset==='Result poster'){
+    model.type='result_card';model.width=1080;model.height=1350;model.output.format=model.outputFormat='png';model.paper=poster?'#15213b':'#f6df61';
+    const color=poster?'#ffffff':'#172238';
+    block(0,poster?.50:.12,1,poster?.50:.23,poster?'#29446b':'#172238');
+    if(poster)image('participantPhoto',.15,.03,.70,.45);
+    text(poster?'position':'festName','',.07,.15,.86,.14,.060,'#ffffff');
+    text(poster?'participantName':'eventName','',.08,.54,.84,.16,.08,color);
+    text(poster?'eventName':'position','',.08,.73,.84,.08,.042,color);
+    text(poster?'teamName':'participantName','',.08,.85,.84,.09,.042,color);
+  }else if(preset==='Participant badge'||preset==='Staff badge'){
+    const staff=preset==='Staff badge';model.type='id_card';model.width=600;model.height=900;model.paper=staff?'#162736':'#f3f7fa';model.output.format=model.outputFormat='png';
+    const color=staff?'#ffffff':'#172638';
+    block(0,0,1,.25,staff?'#973851':'#18646c');
+    text('festName','',.08,.06,.84,.09,.055,'#ffffff');
+    image('participantPhoto',.26,.18,.48,.30);
+    text('participantName','',.04,.51,.92,.10,.066,color);
+    text(staff?'designation':'chestNo','',.06,.62,.88,.10,.074,color);
+    text('teamName','',.04,.81,.48,.10,.046,color);image('qrCode',.65,.74,.29,.20);
   }
   return model;
+}
+
+export const designPresets={certificate:['Classic certificate','Modern certificate','Participation certificate'],result_card:['Winner poster','Result poster'],id_card:['Participant badge','Staff badge']};
+export function printSize(model){
+  if(model.pixelsPerMm>0)return [model.width/model.pixelsPerMm,model.height/model.pixelsPerMm];
+  return [model.width,model.height].map(v=>297*v/Math.max(model.width,model.height));
+}
+export function sizedDesign(source,type,width,height,pixelsPerMm){
+  const model=structuredClone(source),sx=width/model.width,sy=height/model.height;
+  for(const l of model.layers){
+    l.x*=sx;l.y*=sy;l.width*=sx;l.height*=sy;
+    if(l.style?.fontSize)l.style.fontSize*=Math.min(sx,sy);
+    if(l.radius)l.radius*=Math.min(sx,sy);
+  }
+  return {...model,key:crypto.randomUUID(),revision:'',status:'draft',width,height,type,pixelsPerMm};
 }
 
 const imageCache=new Map();
@@ -176,7 +227,7 @@ export async function exportDocument(raw,data){
   const parts={template:m.name,participant:data.participantName,event:data.eventName,timestamp:Date.now()};
   const filename=(m.output.fileNamePattern||'{template}').replace(/\{(template|participant|event|timestamp)\}/g,(_,k)=>parts[k]||'').replace(/[\\/:*?"<>|]/g,'-').trim()||'Document';
   if(format==='pdf'){
-    const PDF=await pdfWriter(),pdf=new PDF({orientation:m.width>m.height?'landscape':'portrait',unit:'mm',format:[m.width*297/Math.max(m.width,m.height),m.height*297/Math.max(m.width,m.height)]});
+    const PDF=await pdfWriter(),pdf=new PDF({orientation:m.width>m.height?'landscape':'portrait',unit:'mm',format:printSize(m)});
     pdf.addImage(canvas.toDataURL('image/jpeg',m.output.quality),'JPEG',0,0,pdf.internal.pageSize.getWidth(),pdf.internal.pageSize.getHeight());pdf.save(filename+'.pdf');return;
   }
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,format==='jpg'?'image/jpeg':'image/png',m.output.quality));

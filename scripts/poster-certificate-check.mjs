@@ -54,3 +54,19 @@ assert.equal(entries.filter(r=>r.kind==='participation').length,2);
 assert.equal(entries.filter(r=>r.kind==='award').length,3);
 assert.equal(entries.filter(r=>r.kind==='poster'&&matchesDesign(r,custom)).length,2);
 console.log('Group awards, participation, filtering and card deduplication passed');
+
+const {designPresets,sizedDesign,printSize}=await import('../poster-certificate-engine.js');
+for(const [type,presets] of Object.entries(designPresets)){
+  const layouts=presets.map(name=>{
+    const m=newDesign(name);
+    assert.equal(m.type,type);
+    const page=sizedDesign(m,type,1680,1184,8);
+    assert.deepEqual(printSize(page),[210,148]);
+    assert.notEqual(page.key,m.key);
+    assert.ok(page.layers.every(l=>Number.isFinite(l.width)&&Number.isFinite(l.x)));
+    return JSON.stringify(m.layers.map(({source,x,y,width,height})=>[source,x,y,width,height]));
+  });
+  assert.equal(new Set(layouts).size,presets.length);
+}
+assert.deepEqual(printSize({width:1400,height:700}),[297,148.5]);
+console.log('Document presets, A5 print sizing and legacy PDF sizing passed');
