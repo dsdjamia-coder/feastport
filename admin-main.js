@@ -1004,7 +1004,7 @@ window.switchTab = (tab) => {
 
     const titles = { 'dashboard': 'Dashboard', 'registrations': 'Registrations', 'students': 'Participants', 'events': 'Events Management', 'schedule': 'Time Schedule', 'config': 'Team Setup', 'id-studio': 'ID Cards Studio', 'master-setup': 'Master Setup', 'access': 'Access Management', 'scoring': 'Scoring Settings', 'judge': 'Judgement Desk', 'public-content': 'Public Page Control & Contents', 'poster-certificate':'Poster & Certificate', 'tv-display': 'TV Display Settings', 'danger': 'Data Reset', 'downloads': 'Downloads', 'guide': 'User Guide' };
     document.getElementById('page-title').innerText = titles[tab] || 'Admin Panel';const masterActive=tab==='master-setup';document.getElementById('master-header-actions')?.classList.toggle('hidden',!masterActive);document.getElementById('master-header-actions')?.classList.toggle('flex',masterActive);if(!masterActive){document.getElementById('page-context')?.classList.add('hidden');document.getElementById('page-status')?.classList.add('hidden');}
-    if(tab === 'poster-certificate') import('./poster-certificate-admin.js').then(m=>m.initPosterCertificateAdmin()).catch(error=>window.showToast(error.message,'error'));
+    if(tab === 'poster-certificate') import('./poster-certificate-admin.js').then(m=>m.initPosterCertificateAdmin(certificateCardTools)).catch(error=>window.showToast(error.message,'error'));
     if(tab === 'id-studio') { window.initStudioView?.(); } if(tab === 'downloads') { const activeSubtab = document.querySelector('[data-download-tab].border-indigo-600')?.dataset?.downloadTab || document.querySelector('[data-download-tab].bg-indigo-600')?.dataset?.downloadTab || 'student-summary'; window.switchDownloadSubtab?.(activeSubtab); } if(tab === 'students') { window.populateParticipantTypes?.(); window.switchStudentsSubtab?.(activeStudentsSubtab); window.renderDropdowns?.(); renderStudentTable(); } if(tab === 'events'){window.renderEventEligibilityCheckboxGroups?.(); window.switchEventsSubtab?.(activeEventsSubtab); renderEventTable();window.renderEventImportHistory?.();} if(tab === 'schedule') { window.switchScheduleSubtab?.(activeScheduleSubtab); window.renderSchedule(); } if(tab === 'schedule-review') window.renderScheduleReview?.(); if(tab === 'registrations') renderRegList(); if(tab === 'config') { window.switchTeamConfigSubtab?.(activeTeamConfigSubtab); window.renderSetupLists?.(); window.renderChestGrid?.(); } if(tab === 'access') { window.switchAccessSubtab?.(activeAccessSubtab); window.renderAccessManagement?.(); } if(tab === 'scoring') window.renderScoringRules?.(); if(tab === 'judge') window.renderJudgePanel?.(); if(tab === 'master-setup') window.renderMasterSetup?.(); if(tab === 'public-content' || tab === 'tv-display') window.renderPublicContentForm?.();
     resetAdminContentScroll();
 };
@@ -6865,6 +6865,31 @@ function studioSheetSettings() {
     const layout = teamIdLayout(opts);
     return { opts, tmpl, layout };
 }
+
+const certificateCardTools = {
+    presets: () => Object.entries(studioPresets).map(([key,item]) => [key,item.name]),
+    branding: () => ({festName:brandingName(homeConfig),festivalLogo:homeConfig.logoUrl||'',organisation:homeConfig.organisation||homeConfig.institution||''}),
+    teamLabel, teamLogo: team => teamLogos[team]||'',
+    sheet(template) {
+        const {opts} = studioSheetSettings();
+        Object.assign(opts,{cardW:template.cardW||90,cardH:template.cardH||130});
+        return {opts,layout:teamIdLayout(opts)};
+    },
+    design(member, key, named) {
+        const role = member.participantType || 'student';
+        if(key==='current')return selectedPrintDesign();
+        const base=studioTemplatesMap[role]||window.getRoleDefaultTemplate(role);
+        return named.get(key)?.design || (studioPresets[key]?{...base,...studioPresets[key].design}:base);
+    },
+    async artwork(member, template, persist) {
+        await preparePass(member);
+        const team=member.team||'',logo=teamLogos[team]||homeConfig.logoUrl||homeConfig.logo||'';
+        const svg=teamIdSvg(member,team,teamColors[team]||'#4f46e5',teamIdCardHeaders[team]||'',logo,null,template,false);
+        if(persist)await saveCardPassArtwork(member,svg);
+        return svgToPng(svg);
+    },
+    cardPosition
+};
 
 function cardPosition(index, opts, layout) {
     const slot = index % layout.perPage;

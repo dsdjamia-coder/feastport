@@ -1,13 +1,13 @@
 import {db,auth} from './firebase-config.js';
 import {collection,doc,getDocs,getDoc,query,where,onSnapshot,runTransaction} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
-import {POSTER_FIELDS,SAMPLE,newDesign,layerFor,normalizePosterCertificateModel as normalize,renderPosterCertificate,exportDocument,awardPlaces,awardData} from './poster-certificate-engine.js';
+import {POSTER_FIELDS,SAMPLE,newDesign,layerFor,normalizePosterCertificateModel as normalize,renderPosterCertificate,exportDocument,awardPlaces,awardData,verificationLink} from './poster-certificate-engine.js';
 import {validateImageFile,compressImageFile,assertPayloadSize} from './image-upload.js';
 
 const $=name=>document.getElementById('pc-'+name);
 const imageFields=['festivalLogo','participantPhoto','teamLogo','signature','qrCode'];
 const copy=structuredClone;
 let initialized=false;
-export function initPosterCertificateAdmin(){
+export function initPosterCertificateAdmin(cards){
   if(initialized)return;
   initialized=true;
   const saved=new Map(),published=new Map(),data={...SAMPLE},root=document.getElementById('view-poster-certificate');
@@ -32,13 +32,15 @@ export function initPosterCertificateAdmin(){
   function artwork(){
     $('board').style.aspectRatio=model.width+'/'+model.height;
     $('board').style.setProperty('--pc-max',Math.round(65*model.width/model.height)+'vh');
-    renderPosterCertificate($('art'),model,data);
+    if($('export-panel').hidden)renderPosterCertificate($('art'),model,data);
+    else renderPosterCertificate($('single-art'),model,data);
     const preview=$('preview').checked;
     $('handles').hidden=preview;
     $('handles').replaceChildren();
     if(preview)return;
     for(const l of ordered().filter(l=>l.visible!==false)){
       const box=document.createElement('div');box.className='pc-object'+(l.id===selected?' selected':'');box.dataset.id=l.id;
+      if(l.type==='image'&&!data[l.source]&&!l.value&&l.source!=='qrCode')box.dataset.missing=POSTER_FIELDS[l.source]||'Image';
       Object.assign(box.style,{left:l.x/model.width*100+'%',top:l.y/model.height*100+'%',width:l.width/model.width*100+'%',height:l.height/model.height*100+'%',transform:'rotate('+(l.rotation||0)+'deg)'});
       if(l.id===selected&&!l.locked)for(const mode of ['resize','rotate']){
         const handle=document.createElement('i');handle.dataset.mode=mode;handle.title=mode;box.append(handle);
@@ -49,11 +51,34 @@ export function initPosterCertificateAdmin(){
   function button(text,title,action){
     const b=document.createElement('button');b.type='button';b.textContent=text;b.title=title;b.setAttribute('aria-label',title);b.onclick=action;return b;
   }
+  function icon(b,key,title=b.textContent){
+    b.classList.add('pc-icon');b.title=title;b.setAttribute('aria-label',title);
+    b.innerHTML='<svg aria-hidden="true"><use href="#studio-icon-'+key+'"></use></svg>';
+    b.firstChild.setAttribute('viewBox','0 0 24 24');
+    return b;
+  }
+  const icons={text:'type',image:'image-plus',shape:'square',undo:'undo-2',redo:'redo-2',fit:'minimize-2',zoom:'maximize-2',forward:'arrow-up-to-line',back:'arrow-down-to-line',clone:'copy',remove:'trash-2','align-x':'align-horizontal-justify-center','align-y':'align-vertical-justify-center'};
+  for(const [id,key] of Object.entries(icons))icon($(id),key);
+  for(const [id,key] of Object.entries({new:'file-plus-2',copy:'copy',save:'save',publish:'upload',download:'download'})){
+    const b=$(id),label=b.textContent;
+    icon(b,key,label);b.classList.add('pc-labelled');b.append(document.createTextNode(label));
+  }
+  let zoom=1;
+  function setZoom(value){zoom=value;$('board').style.width='min('+zoom*100+'%,calc(var(--pc-max) * '+zoom+'))';}
+  $('fit').onclick=()=>setZoom(1);$('zoom').onclick=()=>setZoom(Math.min(3,zoom+.25));
+  function rowAction(key,title,action){return icon(button('',title,action),key,title);}
   function list(){
     $('layers').replaceChildren(...ordered().reverse().map(l=>{
       const row=document.createElement('div');row.className='pc-row'+(l.id===selected?' active':'');row.dataset.id=l.id;row.draggable=true;
-      const name=POSTER_FIELDS[l.source]||l.value?.slice(0,50)||l.type;
-      row.append(button(name,name,()=>{selected=l.id;draw();}),button(l.visible===false?'○':'◉','Toggle visibility',()=>change(()=>l.visible=l.visible===false)),button(l.locked?'🔒':'–',l.locked?'Unlock layer':'Lock layer',()=>change(()=>l.locked=!l.locked)));
+      const name=POSTER_FIELDS[l.source]||(l.type==='image'?'Uploaded image':l.value?.slice(0,50)||l.shape||l.type);
+      row.draggable=!l.locked;
+      const label=button(name,name,()=>{selected=l.id;draw();});
+      row.append(label,rowAction(l.visible===false?'eye-off':'eye',l.visible===false?'Show layer':'Hide layer',()=>change(()=>l.visible=l.visible===false)),
+        rowAction(l.locked?'lock-keyhole':'lock-keyhole-open',l.locked?'Unlock layer':'Lock layer',()=>change(()=>l.locked=!l.locked)));
+      if(l.id===selected){
+        row.append(rowAction('copy','Duplicate layer',()=>$('clone').click()));
+        const remove=rowAction('trash-2','Delete layer',()=>$('remove').click());remove.disabled=l.locked;row.append(remove);
+      }
       return row;
     }));
   }
@@ -92,7 +117,8 @@ export function initPosterCertificateAdmin(){
       upload.onchange=()=>importImage(upload,url=>{l.value=url;l.source='staticText';});
       field(host,'Image fit',l.objectFit||'cover',v=>set('objectFit',v),{options:[['cover','Crop'],['contain','Fit']]});
     }
-    if(l.type!=='text')field(host,'Shape',l.shape||'square',v=>set('shape',v),{options:[['square','Rectangle'],['circle','Ellipse']]});
+    if(l.type==='image'&&l.source!=='qrCode')field(host,'Shape',l.shape||'square',v=>set('shape',v),{options:[['square','Rectangle'],['circle','Ellipse']]});
+    if(!l.locked)host.append(button('Edit content','Edit layer content',()=>pick(l.type,l)));
     if(l.locked)host.querySelectorAll('input,select,textarea').forEach(el=>el.disabled=true);
   }
   new ResizeObserver(()=>{if($('board').clientWidth)artwork();}).observe($('board'));
@@ -119,15 +145,59 @@ export function initPosterCertificateAdmin(){
   $('layers').ondragover=e=>e.preventDefault();
   $('layers').ondrop=e=>{e.preventDefault();const target=e.target.closest('[data-id]');if(target)reorder(dragged,ordered().findIndex(l=>l.id===target.dataset.id));};
   for(const [key,step] of [['forward',1],['back',-1]])$(key).onclick=()=>reorder(selected,ordered().findIndex(l=>l.id===selected)+step);
-  function add(type){
-    change(()=>{const l=layerFor(model,type,type==='image'?'participantPhoto':'staticText');if(type==='image')l.value='';model.layers.push(l);selected=l.id;});
+  let draftLayer=null,editingId='',uploaded='',uploadJob=0;
+  const shapes=[['square','Rectangle'],['rounded','Rounded rectangle'],['circle','Ellipse'],['line','Line']];
+  function pickerLayer(){
+    const l=copy(draftLayer),choice=$('choice').value;
+    if(l.type==='shape'){
+      if(editingId && draftLayer.shape==='line' && choice!=='line')l.height=Math.max(l.height,model.height*.16);
+      l.shape=choice;l.radius=choice==='rounded'?Math.min(l.width,l.height)*.2:0;
+      if(choice==='line'&&draftLayer.shape!=='line')l.height=Math.max(3,model.height*.006);
+    }else{
+      l.source=choice;l.value=choice==='staticText'?(l.type==='image'?uploaded:$('entry').value):'';
+      if(choice==='qrCode'){l.objectFit='contain';if(!editingId)l.width=l.height;}
+    }
+    return l;
   }
-  for(const type of ['text','image','shape'])$(type).onclick=()=>add(type);
+  function pickerPreview(){
+    const l=pickerLayer();
+    $('entry-label').hidden=l.type!=='text'||l.source!=='staticText';
+    $('file-label').hidden=l.type!=='image'||l.source!=='staticText';
+    $('apply').disabled=(l.type==='image'||l.type==='text')&&l.source==='staticText'&&!l.value;
+    const w=360,h=100,factor=Math.min(w/l.width,h/l.height);
+    const sample={...l,width:l.width*factor,height:l.height*factor,x:(w-l.width*factor)/2,y:(h-l.height*factor)/2,rotation:0,visible:true,style:{...l.style,fontSize:Math.min(32,l.style.fontSize*factor)}};
+    renderPosterCertificate($('choice-art'),{width:w,height:h,background:'',paper:'#eff3f5',layers:[sample]},data);
+    $('picker-status').textContent=l.source==='qrCode'?(data.sampleQR?'Sample QR':verificationLink(data)?'Recipient QR':'Card pass required'):l.type==='image'&&!l.value&&!data[l.source]?'Recipient image appears when available':'';
+  }
+  function pick(type,existing){
+    if(existing?.locked)return;
+    draftLayer=existing||layerFor(model,type);editingId=existing?.id||'';uploaded=existing?.source==='staticText'?existing.value:'';
+    const choices=type==='shape'?shapes:[['staticText',type==='text'?'Custom text':'Upload image'],...Object.entries(POSTER_FIELDS).filter(([k])=>imageFields.includes(k)===(type==='image'))];
+    $('choice').replaceChildren(...choices.map(([k,v])=>new Option(v,k)));
+    $('choice').value=(type==='shape'?existing?.shape:existing?.source)||choices[0][0];
+    $('entry').value=existing?.value||'Your text';$('file').value='';
+    $('picker-title').textContent=(existing?'Edit ':'Add ')+type+' layer';$('apply').textContent=existing?'Apply changes':'Add layer';
+    $('picker').showModal();pickerPreview();
+  }
+  $('choice').onchange=$('entry').oninput=pickerPreview;
+  $('file').onchange=async()=>{
+    const job=++uploadJob,file=$('file').files[0];if(!file)return;
+    try{const problem=validateImageFile(file);if(problem)throw Error(problem);
+      const image=await compressImageFile(file);if(job===uploadJob){uploaded=image;pickerPreview();}
+    }catch(e){$('picker-status').textContent=e.message;}
+  };
+  $('picker').onclose=()=>{uploadJob++;};
+  $('apply').onclick=()=>{const l=pickerLayer();change(()=>{if(editingId)Object.assign(layer(),l);else model.layers.push(l);selected=l.id;});$('picker').close();};
+  for(const type of ['text','image','shape'])$(type).onclick=()=>pick(type);
+  for(const axis of ['x','y'])$('align-'+axis).onclick=()=>{const l=layer(),size=axis==='x'?'width':'height';if(l&&!l.locked)change(()=>l[axis]=(model[size]-l[size])/2);};
+  let lastTap={};
   $('remove').onclick=()=>change(()=>{model.layers=model.layers.filter(l=>l.id!==selected);selected='';});
   $('clone').onclick=()=>change(()=>{const l=copy(layer());l.id=crypto.randomUUID();l.x+=10;l.y+=10;l.zIndex=Math.max(0,...model.layers.map(l=>l.zIndex))+1;model.layers.push(l);selected=l.id;});
   $('handles').onpointerdown=e=>{
     const el=e.target.closest('[data-id]');selected=el?.dataset.id||'';const l=layer();draw();
     if(!l||l.locked)return;
+    if(lastTap.id===selected && performance.now()-lastTap.time<350 && !e.target.dataset.mode){lastTap={};pick(l.type,l);return;}
+    lastTap={id:selected,time:performance.now()};
     gesture={id:e.pointerId,x:e.clientX,y:e.clientY,start:copy(l),mode:e.target.dataset.mode||'move',changed:false};
     $('handles').setPointerCapture(e.pointerId);e.preventDefault();
   };
@@ -136,14 +206,35 @@ export function initPosterCertificateAdmin(){
     const dx=(e.clientX-g.x)*model.width/rect.width,dy=(e.clientY-g.y)*model.height/rect.height;
     if(!g.changed){if(Math.abs(dx)+Math.abs(dy)<2)return;checkpoint();g.changed=true;dirty=true;}
     if(g.mode==='move'){l.x=Math.round(g.start.x+dx);l.y=Math.round(g.start.y+dy);}
-    else if(g.mode==='resize'){l.width=Math.max(8,Math.round(g.start.width+dx));l.height=Math.max(8,Math.round(g.start.height+dy));}
-    else{const cx=rect.left+(l.x+l.width/2)*rect.width/model.width,cy=rect.top+(l.y+l.height/2)*rect.height/model.height;
+    if(g.mode==='move'&&$('snap').checked){
+      for(const [axis,size] of [['x','width'],['y','height']]){
+        const board=$('board'),ends=[0,(model[size]-l[size])/2,model[size]-l[size]];
+        const index=ends.findIndex(v=>Math.abs(v-l[axis])<5*model.width/rect.width);
+        board.classList.toggle('pc-guide-'+axis,index>=0);
+        if(index>=0){l[axis]=ends[index];board.style.setProperty('--g'+axis,index*50+'%');}
+      }
+    }else if(g.mode==='resize'){
+      const angle=(g.start.rotation||0)*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+      l.width=Math.max(8,Math.round(g.start.width+cos*dx+sin*dy));l.height=Math.max(8,Math.round(g.start.height-sin*dx+cos*dy));
+      const dw=l.width-g.start.width,dh=l.height-g.start.height;
+      l.x=g.start.x+(cos*dw-sin*dh-dw)/2;l.y=g.start.y+(sin*dw+cos*dh-dh)/2;
+    }
+    else if(g.mode==='rotate'){const cx=rect.left+(l.x+l.width/2)*rect.width/model.width,cy=rect.top+(l.y+l.height/2)*rect.height/model.height;
       l.rotation=Math.round((g.start.rotation||0)+(Math.atan2(e.clientY-cy,e.clientX-cx)-Math.atan2(g.y-cy,g.x-cx))*180/Math.PI);}
     if(!scheduled)scheduled=requestAnimationFrame(()=>{scheduled=0;artwork();});
   };
-  $('handles').onpointerup=$('handles').onpointercancel=()=>{gesture=null;draw();};
+  $('handles').onpointerup=$('handles').onpointercancel=()=>{if(gesture?.changed)lastTap={};gesture=null;$('board').classList.remove('pc-guide-x','pc-guide-y');draw();};
   function restore(from,to){if(from.length){to.push(copy(model));model=from.pop();dirty=true;draw();}}
   $('undo').onclick=()=>restore(history,future);$('redo').onclick=()=>restore(future,history);
+  document.addEventListener('keydown',e=>{
+    if(!root.classList.contains('active')||$('design-panel').hidden||$('picker').open||e.target.closest('input,textarea,select,[contenteditable=true]'))return;
+    const l=layer(),key=e.key;
+    if((e.metaKey||e.ctrlKey)&&key.toLowerCase()==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click();return;}
+    if(!l||l.locked)return;
+    if(key==='Delete'||key==='Backspace'){e.preventDefault();$('remove').click();return;}
+    const offset={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[key];
+    if(offset){e.preventDefault();change(()=>{l.x+=offset[0]*(e.shiftKey?10:1);l.y+=offset[1]*(e.shiftKey?10:1);});}
+  });
   $('preview').onchange=artwork;
   $('new').onclick=()=>{if(canLeave())open(newDesign($('preset').value));};
   $('copy').onclick=()=>{const duplicate=copy(model);duplicate.key=crypto.randomUUID();duplicate.name+=' (copy)';open(duplicate);dirty=true;draw();};
@@ -175,8 +266,8 @@ export function initPosterCertificateAdmin(){
       });
       $('award').replaceChildren(new Option('Sample / manual entry',''),...awards.map(({result,place,winner},i)=>
         new Option([result.eventName||result.eventId,place.label,result.winnerDetails?.[winner]?.name||winner].join(' · '),i)));
-      message(awards.length?'Choose a published award':'No published awards yet');
-    }catch(e){message(e.message);}finally{btn.disabled=false;}
+      $('single-status').textContent=awards.length?'Choose a published award':'No published awards yet';
+    }catch(e){$('single-status').textContent=e.message;}finally{btn.disabled=false;}
   };
   $('award').onchange=async()=>{
     const request=++recipientRequest,choice=$('award').value;
@@ -187,14 +278,30 @@ export function initPosterCertificateAdmin(){
         const [event,person,brand]=await Promise.all([getDoc(doc(db,'events',result.eventId)),
           getDoc(doc(db,result.type==='Group'?'registrations':'students',winner)),getDoc(doc(db,'settings','home_config'))]);
         const profile={...result.winnerDetails?.[winner],...person.data()},branding=brand.data()||{};
+        if(!profile.cardPassToken&&result.type!=='Group'){
+          let collectionName='students';
+          if(!person.exists()){const participant=await getDoc(doc(db,'participants',winner));if(participant.exists()){Object.assign(profile,participant.data());collectionName='participants';}}
+          if(!profile.cardPassToken){const index=await getDoc(doc(db,'cardPassIndex',encodeURIComponent(JSON.stringify([collectionName,winner]))));profile.cardPassToken=index.data()?.token||'';}
+        }
         values=awardData(result,event.data(),place,winner,profile,profile.team||'',{festName:[branding.festName1,branding.festName2].filter(Boolean).join(' '),festivalLogo:branding.logoUrl||''});
       }
       if(request!==recipientRequest)return;
       for(const key of Object.keys(data))delete data[key];Object.assign(data,values);
-      previewInputs.forEach((input,key)=>input.value=data[key]??'');artwork();
-    }catch(e){message(e.message);}
+      previewInputs.forEach((input,key)=>input.value=data[key]??'');$('single-status').textContent='';artwork();
+    }catch(e){$('single-status').textContent=e.message;}
   };
-  $('download').onclick=async()=>{try{await exportDocument(model,data);}catch(e){message(e.message);}};
+  let batch;
+  for(const tab of ['design','export'])$(tab+'-tab').onclick=async()=>{
+    for(const key of ['design','export']){$(key+'-panel').hidden=key!==tab;$(key+'-tab').setAttribute('aria-pressed',String(key===tab));}
+    artwork();
+    if(tab==='export')try{
+      const module=await import('./poster-certificate-batch.js');
+      batch ||= module.initBatch($('batch'),cards);
+      batch.templates([...new Map([...published,...saved,[model.key,model]]).values()]);
+    }catch(e){$('batch').textContent=e.message;}
+  };
+  $('single-art').closest('details').ontoggle=artwork;
+  $('download').onclick=async()=>{try{await exportDocument(model,data);$('single-status').textContent='Downloaded';}catch(e){$('single-status').textContent=e.message;}};
   async function save(action){
     if(busy)return;
     if(loaded<2){message('Design library unavailable. Check your connection and Firestore rules.');return;}

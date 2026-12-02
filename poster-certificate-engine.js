@@ -1,3 +1,5 @@
+import {validPassToken} from './card-pass-link.js';
+import qrcode from './vendor/qrcode-generator.mjs';
 export const POSTER_CERTIFICATE_TEMPLATES = Object.freeze([
   { key:'result_card', type:'result_card', outputFormat:'png', name:'Result Card', file:'rslt.png', width:1125, height:1390, access:'publicResults' },
   { key:'first_winner', type:'result_card', outputFormat:'png', name:'First Winner Card', file:'fst.png', width:1125, height:1390, access:'publicResults', position:1 },
@@ -41,7 +43,7 @@ export const templateAvailableOn=(raw,destination)=>raw.status==='published'&&(
 )===true;
 export const modelDimensions=raw=>{const model=normalizePosterCertificateModel(raw);return{w:model.width,h:model.height}};
 
-export const SAMPLE = {festName:'Arts Festival',participantName:'Alex Morgan',eventName:'English Recitation',position:'FIRST PLACE',teamName:'Blue House',category:'Senior',points:'10',grade:'A',chestNo:'101',certificateId:'CERT-101',issueDate:new Date().toLocaleDateString('en-GB')};
+export const SAMPLE = {sampleQR:true,festName:'Arts Festival',participantName:'Alex Morgan',eventName:'English Recitation',position:'FIRST PLACE',teamName:'Blue House',category:'Senior',points:'10',grade:'A',chestNo:'101',certificateId:'CERT-101',issueDate:new Date().toLocaleDateString('en-GB')};
 export function layerFor(model,type,source='staticText'){
   return {id:crypto.randomUUID(),type,source,value:type==='text'?'Your text':'',x:model.width*.2,y:model.height*.4,width:model.width*.6,height:model.height*(type==='text'?.12:.2),rotation:0,zIndex:model.layers.length+1,plane:'above',visible:true,locked:false,style:{fontFamily:'Georgia',fontSize:Math.round(model.width*.04),fontWeight:600,textAlign:'center',color:'#15364b'}};
 }
@@ -98,12 +100,37 @@ function paintText(ctx,text,w,h,s){
   const x=ctx.textAlign==='left'?0:ctx.textAlign==='right'?w:w/2;
   lines.forEach((row,i)=>ctx.fillText(row,x,(h-(lines.length-1)*line)/2+i*line,w));
 }
+const qrImages = new Map();
+export function verificationLink(data) {
+  if (validPassToken.test(data.cardPassToken)) {
+    const url = new URL('card.html', location.href);
+    url.hash = data.cardPassToken;
+    return url.href;
+  }
+  return data.sampleQR ? 'Sample QR' : '';
+}
+function verificationImage(data) {
+  const link = verificationLink(data);
+  if (!link) return null;
+  if (!qrImages.has(link)) {
+    const code = qrcode(0, 'M');
+    code.addData(link);
+    code.make();
+    qrImages.set(link, code.createDataURL(6, 24));
+    if (qrImages.size > 64) qrImages.delete(qrImages.keys().next().value);
+  }
+  return qrImages.get(link);
+}
+export const needsQR = model => model.layers.some(l => l.visible !== false && l.source === 'qrCode');
+export function checkRecipient(model, data) {
+  if (needsQR(model) && !validPassToken.test(data.cardPassToken)) throw Error('Select a recipient with an issued card pass to export a verification QR.');
+}
 const paintVersions=new WeakMap();
-async function paintDocument(canvas,raw,data,scale=1){
+export async function paintDocument(canvas,raw,data,scale=1){
   const version=(paintVersions.get(canvas)||0)+1;paintVersions.set(canvas,version);
   const m=normalizePosterCertificateModel(raw),layers=m.layers.filter(l=>l.visible!==false).sort((a,b)=>a.zIndex-b.zIndex);
   const value=l=>l.source==='staticText'?l.value:(data[l.source]||l.value||'');
-  const [background,images]=await Promise.all([loadImage(m.background),Promise.all(layers.map(l=>l.type==='image'?loadImage(value(l)):null))]);
+  const [background,images]=await Promise.all([loadImage(m.background),Promise.all(layers.map(l=>l.type==='image'?loadImage(l.source==='qrCode'?verificationImage(data):value(l)):null))]);
   if(paintVersions.get(canvas)!==version)return canvas;
   canvas.width=Math.max(1,Math.round(m.width*scale));canvas.height=Math.max(1,Math.round(m.height*scale));
   const ctx=canvas.getContext('2d');ctx.scale(canvas.width/m.width,canvas.height/m.height);ctx.fillStyle=m.paper||'#fff';ctx.fillRect(0,0,m.width,m.height);
@@ -115,7 +142,8 @@ async function paintDocument(canvas,raw,data,scale=1){
     else ctx.roundRect(0,0,w,h,Math.max(0,Number(l.radius)||0));
     ctx.clip();
     if(l.type==='shape'){ctx.fillStyle=s.color||'#244560';ctx.fill();}
-    else if(l.type==='image'){const image=images[layers.indexOf(l)];if(image)paintImage(ctx,image,w,h,l.objectFit);}
+    else if(l.type==='image'){const image=images[layers.indexOf(l)];if(image)paintImage(ctx,image,w,h,l.source==='qrCode'?'contain':l.objectFit);
+      else if(l.source==='qrCode'){ctx.fillStyle='#e2e8f0';ctx.fillRect(0,0,w,h);paintText(ctx,l.source==='qrCode'?'Card pass required':POSTER_FIELDS[l.source]||'Image',w,h,{fontSize:Math.min(w/10,h/4),color:'#475569'});}}
     else paintText(ctx,value(l),w,h,s);
     if(l.border?.width){ctx.strokeStyle=l.border.color||'#fff';ctx.lineWidth=2*l.border.width;ctx.stroke();}
     ctx.restore();
@@ -133,7 +161,7 @@ export function renderPosterCertificate(container,raw,data={}){
   return paintDocument(canvas,m,data,scale);
 }
 let pdfLibrary;
-async function pdfWriter(){
+export async function pdfWriter(){
   if(!window.jspdf?.jsPDF){
     if(!pdfLibrary)pdfLibrary=new Promise((resolve,reject)=>{
       const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('PDF library could not load. Please retry.'));document.head.append(script);
@@ -143,6 +171,7 @@ async function pdfWriter(){
   return window.jspdf.jsPDF;
 }
 export async function exportDocument(raw,data){
+  checkRecipient(raw,data);
   const m=normalizePosterCertificateModel(raw),format=m.output.format,canvas=await paintDocument(document.createElement('canvas'),m,data);
   const parts={template:m.name,participant:data.participantName,event:data.eventName,timestamp:Date.now()};
   const filename=(m.output.fileNamePattern||'{template}').replace(/\{(template|participant|event|timestamp)\}/g,(_,k)=>parts[k]||'').replace(/[\\/:*?"<>|]/g,'-').trim()||'Document';

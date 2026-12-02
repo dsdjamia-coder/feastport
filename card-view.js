@@ -1,9 +1,9 @@
 import { mountProfileBadge } from "./profile-badge.js";
 const token = location.hash.slice(1);
-const validToken = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+import {validPassToken} from './card-pass-link.js';
 const status = document.querySelector('#details');
 
-if (validToken.test(token)) loadCard();
+if (validPassToken.test(token)) loadCard();
 
 async function loadCard() {
     status.textContent = 'Loading card…';

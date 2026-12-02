@@ -29,3 +29,28 @@
 #pc-status{margin-left:auto;font-weight:600}
 @media(max-width:1000px){.pc-work{grid-template-columns:minmax(0,2fr) minmax(160px,1fr)}.pc-stage{grid-column:1/-1;grid-row:1}}
 @media(max-width:550px){.pc-work{display:flex;flex-direction:column}.pc-stage{order:-1}}
+.pc-tabs{display:flex;gap:.35rem;margin:0 0 .8rem;border-bottom:1px solid #cbd5df;padding-bottom:.5rem}
+.pc-tabs [aria-pressed=true]{background:#193b50;color:#fff}
+.pc-work{grid-template-columns:3.5rem minmax(0,1fr) minmax(220px,26%)}
+.pc-rail{display:flex;flex-direction:column;gap:.45rem;align-items:center;background:#f8fafb}
+.pc-studio .pc-icon{padding:.28rem;display:inline-grid;place-items:center;min-width:26px;height:28px}
+.pc-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pc-stage{background-color:#e5e9ec;background-image:radial-gradient(#bac6ca 1px,transparent 1px);background-size:12px 12px}
+.pc-viewport{overflow:auto;max-height:72vh;padding:5px}
+.pc-row{grid-template-columns:minmax(30px,1fr) repeat(4,auto)}
+.pc-work aside details{border:0;padding:0;margin:0 0 1rem}
+#pc-picker{margin:auto;padding:1rem;border:1px solid #d0d9df;border-radius:12px;width:min(92vw,380px);color:#172638}
+#pc-picker::backdrop{background:#10212c85}
+#pc-picker form{display:grid;gap:.7rem}
+#pc-choice-art{height:100px;background:#eff3f5;display:grid;place-items:center;overflow:hidden}
+#pc-choice-art img{max-height:96px;max-width:100%}
+#pc-single-art,#pc-batch-art{width:min(100%,540px);margin:1rem auto}
+.pc-studio [hidden]{display:none!important}
+.pc-guide-x::after,.pc-guide-y::before{content:'';position:absolute;pointer-events:none;background:#d946ef;z-index:3}
+.pc-guide-x::after{top:0;bottom:0;width:1px;left:var(--gx)}
+.pc-guide-y::before{left:0;right:0;height:1px;top:var(--gy)}
+@media(max-width:760px){.pc-work{display:flex;flex-direction:column}.pc-rail{flex-direction:row;flex-wrap:wrap}.pc-stage{order:0}}
+.pc-studio .pc-labelled{display:inline-flex;gap:.4rem;align-items:center;padding-inline:.6rem;height:32px}
+.pc-object[data-missing]::before{content:attr(data-missing);position:absolute;inset:0;display:grid;place-items:center;border:1px dashed #94a3b8;color:#475569;background:#e2e8f0b0;font:12px sans-serif}
+#pc-batch [data-values]{min-width:9rem}
+#pc-batch [data-status],#pc-batch [data-missing],#pc-single-status{display:block;margin:.4rem 0;color:#334155}

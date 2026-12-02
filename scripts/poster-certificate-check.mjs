@@ -40,3 +40,17 @@ assert.equal(issued.points,'8');
 assert.equal(issued.certificateId,'speech-amy-2');
 
 console.log('Poster and certificate model checks passed');
+
+const {makeRoster,matchesDesign}=await import('../poster-certificate-roster.js');
+const entries=makeRoster({
+  students:[{id:'amy',name:'Amy',team:'Blue'},{id:'liz',name:'Liz',team:'Blue'}],
+  participants:[{id:'linked',studentId:'amy'},{id:'guest',name:'Guest'}],
+  registrations:[{id:'group',eventId:'speech',studentIds:['amy','liz'],participantIds:['linked']},{id:'repeat',studentId:'amy',eventId:'speech'}],
+  events:[{id:'speech',name:'Speech',category:'Senior'}],
+  results:[{id:'speech',status:'published',places:[{label:'Second',winners:['group']}]},{id:'solo',status:'published',winners:{first:'amy'}},{id:'hidden',status:'draft',winners:{first:'liz'}}]
+},{},x=>x,()=>'');
+assert.equal(entries.filter(r=>r.kind==='card').length,3);
+assert.equal(entries.filter(r=>r.kind==='participation').length,2);
+assert.equal(entries.filter(r=>r.kind==='award').length,3);
+assert.equal(entries.filter(r=>r.kind==='poster'&&matchesDesign(r,custom)).length,2);
+console.log('Group awards, participation, filtering and card deduplication passed');
